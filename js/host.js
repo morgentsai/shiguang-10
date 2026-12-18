@@ -52,8 +52,8 @@ function tOverview() {
         <button class="ghost small" data-m="title">一鍵切回安全的標題頁</button></div>
       <div class="card stack"><h2>現場狀況</h2>
         <div class="stat"><div class="s"><span class="small">已加入</span><b>${o.members}</b></div><div class="s"><span class="small">在線</span><b>${o.online}</b></div><div class="s"><span class="small">文字雲</span><b>${o.cloud}</b></div></div>
-        <div class="stat"><div class="s"><span class="small">留言待審</span><b>${o.wall_pending}</b></div><div class="s"><span class="small">照片待審</span><b>${o.photo_pending}</b></div><div class="s"><span class="small">照片被回報</span><b style="color:${o.photo_reports ? 'var(--orange)' : ''}">${o.photo_reports}</b></div></div>
-        ${o.wall_pending + o.photo_pending + o.photo_reports ? '<a class="btn small warm" href="#review">去審核</a>' : ''}</div>
+        <div class="stat"><div class="s"><span class="small">照片待審</span><b>${o.photo_pending}</b></div><div class="s"><span class="small">照片被回報</span><b style="color:${o.photo_reports ? 'var(--orange)' : ''}">${o.photo_reports}</b></div></div>
+        ${o.photo_pending + o.photo_reports ? '<a class="btn small warm" href="#review">去審核</a>' : ''}</div>
       <div class="card stack"><h2>給大家的入口</h2><div class="qr">${qrImg(playerUrl(), 6)}</div><p><a href="${esc(playerUrl())}" target="_blank" rel="noopener">${esc(playerUrl())}</a></p>
         <p class="small muted">${ev.entry_code ? `入場碼：<b>${esc(ev.entry_code)}</b>` : '不需要入場碼，掃碼後輸入綽號即可加入。'}</p></div>
       <div class="card stack"><h2>投影電腦開這個</h2><p class="small">投影頁只能看、不能操作。請只在投影電腦上開，不要分享給參加者。</p>
@@ -82,7 +82,7 @@ function tReview() {
     if (sub2 === 'wall') {
       const [posts, qs] = await Promise.all([rpc('host_wall_list', H()), rpc('wall_questions_list', { p_code: EVENT })]).catch(e => (toast(errMsg(e), 'err'), [[], []]));
       const qt = id => qs.find(q => q.id === id)?.title || '';
-      rb.innerHTML = `<p class="small muted">審核畫面不顯示作者。通過不代表額外授權，投影只放作者勾選「可投影」的留言。</p>` + (posts.length ? posts.map(p => `<div class="rv"><div class="grow">
+      rb.innerHTML = `<p class="small muted">留言送出即上牆，這裡不顯示作者；看到不適合的按「撤下」即可。投影只放作者同意「可投影」的留言。</p>` + (posts.length ? posts.map(p => `<div class="rv"><div class="grow">
         <div class="row small"><span class="pill ${p.status}">${{ pending: '待審', approved: '已通過', rejected: '已退回' }[p.status]}</span><span class="muted">${esc(qt(p.question_id))}・${fmtTime(p.at)}・${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}</span>${p.pinned ? '<span class="pill">📌 置頂</span>' : ''}</div>
         <div style="white-space:pre-wrap">${esc(p.body)}</div></div>
         <div class="stack" style="min-width:110px">${p.status !== 'approved' ? `<button class="small" data-a="approved" data-id="${p.id}">通過</button>` : `<button class="small ghost" data-a="rejected" data-id="${p.id}">撤下</button>`}

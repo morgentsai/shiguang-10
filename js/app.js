@@ -141,7 +141,7 @@ function renderWall() {
     box.innerHTML = `<div class="row" style="margin-bottom:12px">
       <select id="wf" class="grow" aria-label="依題目篩選"><option value="">全部題目</option>${qs.map(q => `<option value="${q.id}" ${filter === q.id ? 'selected' : ''}>${esc(q.title)}</option>`).join('')}</select>
       <select id="ws" style="width:auto" aria-label="排序"><option value="new">最新</option><option value="random">隨機</option><option value="top">最多共鳴</option></select></div>
-      ${list.length ? `<div class="notes">${list.map(noteHTML).join('')}</div>` : `<div class="card center muted">還沒有通過審核的回憶。${ro ? '' : '要不要寫下第一段？'}</div>`}`;
+      ${list.length ? `<div class="notes">${list.map(noteHTML).join('')}</div>` : `<div class="card center muted">牆上還沒有回憶。${ro ? '' : '要不要寫下第一段？'}</div>`}`;
     $('#ws').value = sort;
     $('#wf').onchange = e => { filter = e.target.value; draw(); };
     $('#ws').onchange = e => { sort = e.target.value; seed = Math.random(); draw(); };
@@ -165,7 +165,7 @@ function renderWall() {
     if (consent === null) {
       box.innerHTML = `<div class="card stack center">
         <h3 style="margin:0">一題一句就好，大約 1 分鐘</h3>
-        <p class="small muted">共 ${act.length} 題，每題點一句開頭再補幾個字就好，不想寫就按跳過。<br>請不要指名他人或寫入敏感細節，送出後會先經主辦審核。</p>
+        <p class="small muted">共 ${act.length} 題，每題點一句開頭再補幾個字就好，不想寫就按跳過。<br>送出就會匿名出現在牆上，請不要指名他人或寫入敏感細節。</p>
         <p class="small" style="margin:4px 0 0">先選一次：你的回憶可以怎麼用？（之後每一則都能在「我的拾光」修改或撤回）</p>
         <button id="cAll" class="warm">可以匿名投影，也可以收進紀念冊</button>
         <button id="cWall" class="ghost">只放在留言牆就好</button></div>`;
@@ -176,7 +176,7 @@ function renderWall() {
     if (qi >= act.length) {
       box.innerHTML = `<div class="card stack center"><div style="font-size:2rem" aria-hidden="true">🎉</div>
         <h3 style="margin:0">${sent ? `謝謝你留下 ${sent} 段回憶` : '沒關係，想到再來寫'}</h3>
-        ${sent ? '<p class="small muted">審核通過後就會出現在便條牆上。</p>' : ''}
+        ${sent ? '<p class="small muted">已經貼上便條牆了，去看看大家寫了什麼吧。</p>' : ''}
         <div class="row"><button class="ghost grow" id="again">再寫一輪</button><button class="grow" id="toWall">去看便條牆</button></div></div>`;
       $('#again').onclick = () => { qi = 0; drawQuick(box); };
       $('#toWall').onclick = () => { tab = 'wall'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'wall')); load(); };
@@ -211,8 +211,8 @@ function renderWall() {
       <label class="check"><input type="checkbox" id="w1" ${cur.allow_screen ? 'checked' : ''}> 願意在現場大螢幕匿名投影</label>
       <label class="check"><input type="checkbox" id="w2" ${cur.allow_book ? 'checked' : ''}> 願意匿名收錄到會後電子紀念冊</label>
       <div class="note hidden" id="wprev"></div>
-      <div class="row"><button type="button" class="ghost" id="wpv">預覽便條</button><button type="submit" class="grow">${editing ? '送出修改（重新審核）' : '送出，等待審核'}</button></div>
-      <p class="small muted">送出後會先由主辦審核，通過後才出現在牆上。你可以在「我的拾光」查看狀態、修改或撤回。</p>
+      <div class="row"><button type="button" class="ghost" id="wpv">預覽便條</button><button type="submit" class="grow">${editing ? '送出修改' : '送出'}</button></div>
+      <p class="small muted">送出後會直接匿名出現在牆上。你可以在「我的拾光」修改或撤回。</p>
     </form>`;
     const q = () => qs.find(x => x.id === $('#wq').value);
     const cnt = () => { $('#wc').textContent = `${$('#wt').value.trim().length} / ${q()?.max_len || 300}`; };
@@ -222,7 +222,7 @@ function renderWall() {
       e.preventDefault(); const b = e.submitter; b.disabled = true;
       try {
         await rpc('wall_submit', P({ p_question: $('#wq').value, p_body: $('#wt').value, p_screen: $('#w1').checked, p_book: $('#w2').checked, p_post: editing?.id || null }));
-        toast('已送出，審核通過後會出現在牆上'); editing = null; $('#wt').value = ''; tab = 'wall'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'wall')); draw();
+        toast('已貼上便條牆'); editing = null; $('#wt').value = ''; tab = 'wall'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'wall')); draw();
       } catch (err) { toast(errMsg(err), 'err'); } finally { b.disabled = false; }
     };
   }
