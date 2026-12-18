@@ -119,8 +119,8 @@ export function renderMeTime(view, ctxInfo) {
         <div class="row small muted" style="justify-content:space-between"><span id="mc"></span><button type="button" class="small ghost" id="idea">給我一點靈感</button></div>
         <div id="ideaBox"></div>
         <label for="ms">落款</label><input id="ms" value="${esc(st.sign)}">
-        <label class="check"><input type="checkbox" id="mn" ${st.showNick ? 'checked' : ''}> 在卡上署名綽號</label>
-        <input id="mnick" value="${esc(st.nick)}" placeholder="綽號（選填）" class="${st.showNick ? '' : 'hidden'}">
+        <label class="check"><input type="checkbox" id="mn" ${st.showNick ? 'checked' : ''}> 在卡上署名</label>
+        <input id="mnick" value="${esc(st.nick)}" placeholder="署名（選填）" class="${st.showNick ? '' : 'hidden'}">
         <label class="check"><input type="checkbox" id="mp" ${st.persist ? 'checked' : ''}> 在這台裝置暫存文字 24 小時（共用手機請勿勾選）</label>
         <div class="row"><button id="next" class="grow">挑選卡面風格 →</button><button class="ghost small" id="clr">清除草稿</button></div>
         <p class="small muted">預設只存在記憶體，離開頁面會遺失。</p>

@@ -61,9 +61,9 @@ function renderJoin() {
   </section>
   <form class="card stack" id="jf">
     <h2>加入拾光</h2>
-    <p class="small muted">免安裝、免登入。綽號只輸入一次，切換各區不用重登。</p>
+    <p class="small muted">免安裝、免登入。名字只輸入一次，切換各區不用重登。</p>
     ${ev.needs_entry ? '<label for="ec">入場碼</label><input id="ec" autocomplete="off" required placeholder="工作人員提供的入場碼">' : ''}
-    <label for="nk">當年的綽號（1–12 字，會公開顯示在賓果與排行）</label><input id="nk" maxlength="12" required>
+    <label for="nk">你的名字（大家認得出你就好，會顯示在賓果與排行）</label><input id="nk" maxlength="12" required>
     <button type="submit" style="width:100%">進入拾光</button>
     <details class="small"><summary>換手機了？我有恢復碼</summary>
       <div class="row" style="margin-top:8px"><input id="rc" placeholder="6 碼恢復碼" class="grow" autocomplete="off"><button type="button" class="ghost small" id="rcb">恢復身分</button></div>
@@ -304,7 +304,7 @@ function renderAlbum() {
       <input type="file" id="files" accept="image/*" multiple>
       <div class="row"><div class="grow"><label for="ay">年份（整批）</label><input id="ay" type="number" inputmode="numeric" min="1990" max="2030" placeholder="記不得可空白"></div>
         <div class="grow"><label for="ac">分類（整批）</label><select id="ac">${CATS.map(c => `<option>${c}</option>`).join('')}</select></div></div>
-      <label class="check"><input type="checkbox" id="an"> 顯示我的綽號（預設匿名）</label>
+      <label class="check"><input type="checkbox" id="an"> 顯示我的名字（預設匿名）</label>
       <fieldset class="card" style="padding:10px"><legend class="small">分享範圍（每張都會套用，可在下方逐張調整）</legend>
         <label class="check"><input type="checkbox" checked disabled> 受邀夥伴可在相簿瀏覽</label>
         <label class="check"><input type="checkbox" id="as"> 可在現場大螢幕投影</label>
@@ -464,7 +464,7 @@ function renderBingo() {
     else if (st.my_turn) {
       const options = card || st.topics.map(x => x.id);
       turnHtml = `<div class="card stack" style="border-color:var(--orange)"><h2>輪到你了，選一段回憶吧</h2>
-        <p class="small">先說當年的綽號，再用一句話帶大家回到那一天。${card ? '點你卡上的一格，再按「我要分享這個」。' : ''}</p>
+        <p class="small">先說你是誰，再用一句話帶大家回到那一天。${card ? '點你卡上的一格，再按「我要分享這個」。' : ''}</p>
         ${card ? '' : `<div class="topics">${options.map(id => `<button data-pick="${esc(id)}" class="${pending === id ? 'used' : ''}">${esc(T[id]?.title)}</button>`).join('')}</div>`}
         ${pending ? `<p>你選的是：<b>${esc(T[pending]?.title)}</b>${(st.called || []).includes(pending) && st.status === 'playing' ? '<br><span class="small muted">這個詞已經亮過，還是可以分享（不加分）</span>' : ''}</p>` : ''}
         ${t?.state === 'sharing' ? `<p class="pill open">主持人已開始計時：${remain} 秒</p>` : `<div class="row"><button id="share" class="warm grow" ${pending ? '' : 'disabled'}>我要分享這個</button><button id="skip" class="ghost">先跳過</button></div>`}
@@ -582,7 +582,7 @@ function renderCloud() {
       ${st.locked ? `<p>${st.mine ? `你留下的詞：<b>${esc(st.mine)}</b>` : '這一輪已截止。'}</p>` : ro ? '' : `
       <form id="cf" class="row"><input id="cw" maxlength="8" class="grow" placeholder="一個詞（1–8 字）" value="${esc(st.mine || '')}" aria-label="你的詞"><button>${st.mine ? '修改' : '送出'}</button></form>
       <div class="topics">${sugg.map(s => `<button type="button" data-s="${s}" class="small">${s}</button>`).join('')}</div>
-      <p class="small muted">你的詞會匿名用於投影、海報與電子紀念冊，不會顯示綽號。截止前都可以修改。</p>
+      <p class="small muted">你的詞會匿名用於投影、海報與電子紀念冊，不會顯示名字。截止前都可以修改。</p>
       ${st.mine ? `<p class="small">目前的詞：<b>${esc(st.mine)}</b>　<button type="button" class="small ghost" id="cdel">撤回</button></p>` : ''}`}
       <p class="center"><b>已有 ${st.count} 位夥伴留下一個詞</b></p>
     </div>
@@ -610,7 +610,7 @@ function renderMy() {
     try { [d, qs] = await Promise.all([rpc('my_summary', P()), rpc('wall_questions_list', { p_code: EVENT })]); } catch (e) { toast(errMsg(e), 'err'); return; }
     const qt = id => qs.find(q => q.id === id)?.title || '';
     const b = d.bingo, q = d.quiz;
-    $('#mbody').innerHTML = `<p>綽號：<b>${esc(d.nickname)}</b></p>
+    $('#mbody').innerHTML = `<p>名字：<b>${esc(d.nickname)}</b></p>
       <div class="card stack"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div style="border-bottom:1px dashed var(--line);padding-bottom:8px">
         <div class="row small"><span class="pill ${p.status}">${ST[p.status] || p.status}</span><span class="muted">${esc(qt(p.question_id))}・${fmtTime(p.at)}</span></div>
         <div style="white-space:pre-wrap">${esc(p.body)}</div>
@@ -626,7 +626,7 @@ function renderMy() {
       <button class="ghost small" id="logout">在這台裝置登出</button>`;
     $$('[data-wd]').forEach(x => x.onclick = async () => { if (!confirm('撤回這則故事？投影與牆上都會立即移除。')) return; try { await rpc('wall_withdraw', P({ p_post: x.dataset.wd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
     $$('[data-pd]').forEach(x => x.onclick = async () => { if (!confirm('撤下這張照片？')) return; try { await rpc('photo_withdraw', P({ p_id: x.dataset.pd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
-    $('#logout').onclick = () => { if (confirm('登出後要用入場碼重新加入，若綽號已被使用需請主辦發恢復碼。確定？')) { clearSession(); me = null; location.hash = '#/'; route(); } };
+    $('#logout').onclick = () => { if (confirm('登出後要用入場碼重新加入，若名字已被使用需請主辦發恢復碼。確定？')) { clearSession(); me = null; location.hash = '#/'; route(); } };
   }
   load();
   return onPulse(t => { if (['wall', 'album', 'cloud'].includes(t)) load(); });

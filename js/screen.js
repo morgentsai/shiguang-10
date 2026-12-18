@@ -28,7 +28,7 @@ function titleView() {
   F.innerHTML = `<div class="s-pad"><div class="s-row"><div style="flex:1"><div class="s-en">Ten Years, Still Us.</div><h1 class="s-title">${esc(st?.name || '拾光')}</h1>
     ${st?.subtitle ? `<p class="s-sub">${esc(st.subtitle)}</p>` : ''}${st?.date_text ? `<p class="s-sub" style="font-size:1.2em">${esc(st.date_text)}</p>` : ''}
     <p style="font-family:var(--serif);font-size:1.4em;line-height:2;color:var(--green2);margin-top:1.5em">有些日子，我們已經記不清楚。<br>有些人，我們很久沒有見面。<br>但那些一起走過的時光，依然留在我們身上。</p></div>
-    <div class="center"><div class="s-qr">${qr(playerUrl)}</div><p style="font-size:1.3em;margin-top:.8em">手機掃碼，輸入綽號就能加入</p></div></div></div>`;
+    <div class="center"><div class="s-qr">${qr(playerUrl)}</div><p style="font-size:1.3em;margin-top:.8em">手機掃碼，輸入名字就能加入</p></div></div></div>`;
 }
 
 /* 照片／留言輪播：看完一輪再重洗，不連續重複 */
@@ -66,7 +66,7 @@ function bingoView() {
   let body = '';
   if (g.status === 'prep' || g.status === 'picking') {
     body = `<div class="s-row"><div style="flex:1"><h1 class="s-title">回憶賓果</h1><p class="s-sub">挑 16 個你想聊的回憶，自己排成 4×4，鎖定卡片。</p>
-      <p style="font-size:1.4em">輪到你時，先說當年的綽號，再用一句話帶我們回到那一天。<br>別人選了你也有的詞，你的格子也會亮。</p>
+      <p style="font-size:1.4em">輪到你時，先說你是誰，再用一句話帶我們回到那一天。<br>別人選了你也有的詞，你的格子也會亮。</p>
       <p class="s-mid" style="text-align:left">已鎖卡 <b>${g.locked_count}</b> 人</p></div><div class="center"><div class="s-qr">${qr(playerUrl)}</div></div></div>`;
   } else if (g.status === 'settled' || g.status === 'ended' && g.settle) {
     const s = g.settle;

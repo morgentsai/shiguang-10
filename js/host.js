@@ -55,7 +55,7 @@ function tOverview() {
         <div class="stat"><div class="s"><span class="small">照片待審</span><b>${o.photo_pending}</b></div><div class="s"><span class="small">照片被回報</span><b style="color:${o.photo_reports ? 'var(--orange)' : ''}">${o.photo_reports}</b></div></div>
         ${o.photo_pending + o.photo_reports ? '<a class="btn small warm" href="#review">去審核</a>' : ''}</div>
       <div class="card stack"><h2>給大家的入口</h2><div class="qr">${qrImg(playerUrl(), 6)}</div><p><a href="${esc(playerUrl())}" target="_blank" rel="noopener">${esc(playerUrl())}</a></p>
-        <p class="small muted">${ev.entry_code ? `入場碼：<b>${esc(ev.entry_code)}</b>` : '不需要入場碼，掃碼後輸入綽號即可加入。'}</p></div>
+        <p class="small muted">${ev.entry_code ? `入場碼：<b>${esc(ev.entry_code)}</b>` : '不需要入場碼，掃碼後輸入名字即可加入。'}</p></div>
       <div class="card stack"><h2>投影電腦開這個</h2><p class="small">投影頁只能看、不能操作。請只在投影電腦上開，不要分享給參加者。</p>
         <p><a href="${esc(screenUrl())}" target="_blank" rel="noopener">開啟投影頁</a></p><button class="small ghost" id="cp">複製投影網址</button></div>
       <div class="card stack"><h2>各區開放狀態</h2>${SEC.map(([k, t]) => `<div class="row"><span class="grow">${t}</span><select data-sec="${k}" style="width:auto">${[['open', '現在開放'], ['later', '稍後開放'], ['view', '只供瀏覽']].map(([v, l]) => `<option value="${v}" ${(ev.sections[k] || 'open') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')}
@@ -166,7 +166,7 @@ function tBingo() {
         ${d.settle ? `<div class="card" style="background:#F4EBD6"><b>結算${d.settle.early ? `（提早，${d.settle.count} 題）` : ''}</b><br>${d.award_names.map((n, i) => `${esc(n)}：${(d.settle[['fast', 'master', 'king'][i]] || []).map(x => esc(x.nick)).join('、') || '本場未達成'}`).join('<br>')}</div>` : ''}
       </div>`;
     }
-    box.innerHTML = `<div class="grid2">${ctl}<div class="card"><h3>玩家（${players.length}）</h3><div class="plist"><table><tr><th>綽號</th><th>卡片</th><th>狀態</th><th>線</th><th></th></tr>
+    box.innerHTML = `<div class="grid2">${ctl}<div class="card"><h3>玩家（${players.length}）</h3><div class="plist"><table><tr><th>名字</th><th>卡片</th><th>狀態</th><th>線</th><th></th></tr>
       ${players.map(p => `<tr><td>${p.online ? '🟢' : '⚪'} ${esc(p.nick)}</td><td>${p.locked ? '已鎖' : p.filled + '/16'}</td><td class="small">${p.shared ? '已分享' : ''}${p.flag === 'later' ? '待補' : p.flag === 'listener' ? '聽眾' : ''}</td><td>${p.lines}</td>
         <td>${p.locked && ['prep', 'picking'].includes(d.status) ? `<button class="small ghost" data-unlock="${p.member_id}">解鎖</button>` : ''}</td></tr>`).join('')}</table></div>
       <h3>公布紀錄</h3><ol class="small">${d.events.map(e => `<li style="${e.undone ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(e.nick || '')}：${esc(T[e.topic_id]?.title)}${e.phase === 'free' ? '（自由分享）' : ''}</li>`).join('')}</ol>
@@ -227,7 +227,7 @@ function tBingo() {
   }
   function exportBingo(d) {
     const aw = d.settle || {}; const has = (k, id) => (aw[k] || []).some(x => x.member_id === id);
-    const rows = [['綽號', '有效亮格數', '連線數', '名次', '得獎項目', '是否分享']];
+    const rows = [['名字', '有效亮格數', '連線數', '名次', '得獎項目', '是否分享']];
     const st = (d.settle_full?.standings) || [];
     d.players.forEach(p => { const s = st.find(x => x.member_id === p.member_id); rows.push([p.nick, s?.hits ?? p.hits, s?.lines ?? p.lines, s?.rank ?? '', ['fast', 'master', 'king'].map((k, i) => has(k, p.member_id) ? d.award_names[i] : '').filter(Boolean).join('、'), p.shared ? '是' : '否']); });
     downloadText('回憶賓果成績.csv', rows.map(r => r.map(csvCell).join(',')).join('\r\n'));
@@ -328,7 +328,7 @@ function tQuiz() {
     $('#rsv') && ($('#rsv').onchange = async e => { if (!e.target.value) return; await act('host_quiz_action', { p_action: 'use_reserve', p_arg: e.target.value }, '已插入為下一題'); load(); });
   }
   const rank = s => s && s.length ? `<ol class="rank">${s.slice(0, 40).map(r => `<li><b>${r.rank}</b><span class="grow">${esc(r.nick)}</span><span>${r.total}</span></li>`).join('')}</ol>` : '<p class="muted small">尚無成績</p>';
-  const exportQuiz = d => downloadText('拾光回憶大挑戰_成績.csv', [['綽號', '總分', '名次'], ...d.standings.map(r => [r.nick, r.total, r.rank])].map(r => r.map(csvCell).join(',')).join('\r\n'));
+  const exportQuiz = d => downloadText('拾光回憶大挑戰_成績.csv', [['名字', '總分', '名次'], ...d.standings.map(r => [r.nick, r.total, r.rank])].map(r => r.map(csvCell).join(',')).join('\r\n'));
   load(); sub(['quiz'], load);
   tick = setInterval(() => { if (mode === 'run' && d?.status === 'open' && !document.activeElement?.matches('select,input,textarea')) draw(); }, 1000);
 }
@@ -358,7 +358,7 @@ function tMembers() {
   async function load() {
     const ms = await rpc('host_members', H()).catch(e => (toast(errMsg(e), 'err'), []));
     $('#tb').innerHTML = `<div class="card"><p class="small muted">換手機：按「發恢復碼」，請本人在新手機的加入頁輸入（15 分鐘內有效，用過後舊手機自動登出）。</p>
-      <table><tr><th>#</th><th>綽號</th><th>在線</th><th>加入時間</th><th></th></tr>${ms.map(m => `<tr style="${m.revoked ? 'opacity:.5' : ''}"><td>${m.seq}</td><td>${esc(m.nick)}</td><td>${m.online ? '🟢' : ''}</td><td class="small">${fmtTime(m.joined)}</td>
+      <table><tr><th>#</th><th>名字</th><th>在線</th><th>加入時間</th><th></th></tr>${ms.map(m => `<tr style="${m.revoked ? 'opacity:.5' : ''}"><td>${m.seq}</td><td>${esc(m.nick)}</td><td>${m.online ? '🟢' : ''}</td><td class="small">${fmtTime(m.joined)}</td>
       <td><button class="small ghost" data-rc="${m.id}">發恢復碼</button> ${m.revoked ? `<button class="small ghost" data-rs="${m.id}">恢復資格</button>` : `<button class="small ghost" data-rv="${m.id}">移除</button>`}</td></tr>`).join('')}</table></div>`;
     $$('[data-rc]').forEach(b => b.onclick = async () => { const r = await act('host_member_action', { p_member: b.dataset.rc, p_action: 'recover' }); if (r) alert('恢復碼：' + r.code + '\n15 分鐘內有效'); });
     $$('[data-rv]').forEach(b => b.onclick = async () => { if (confirm('移除這位成員？（誤入者用）')) { await act('host_member_action', { p_member: b.dataset.rv, p_action: 'revoke' }); load(); } });
@@ -373,7 +373,7 @@ function tSettings() {
     <label>活動名稱</label><input id="s1" value="${esc(ev.name)}"><label>副標</label><input id="s2" value="${esc(ev.subtitle)}">
     <label>日期時間（空白則隱藏）</label><input id="s3" value="${esc(ev.date_text)}"><label>地點（空白則隱藏）</label><input id="s4" value="${esc(ev.venue)}">
     <label>一段介紹（選填）</label><textarea id="s5">${esc(ev.intro)}</textarea>
-    <label>入場碼（空白＝不需要，掃碼輸入綽號即可）</label><input id="s6" value="${esc(ev.entry_code)}">
+    <label>入場碼（空白＝不需要，掃碼輸入名字即可）</label><input id="s6" value="${esc(ev.entry_code)}">
     <label>數字 10 的提問（收到第一個詞後不能改）</label><input id="s7" value="${esc(ev.cloud_question)}">
     <button>儲存</button></form>`;
   $('#sf').onsubmit = async e => { e.preventDefault(); const r = await act('host_event_update', { p: { name: $('#s1').value, subtitle: $('#s2').value, date_text: $('#s3').value, venue: $('#s4').value, intro: $('#s5').value, entry_code: $('#s6').value, cloud_question: $('#s7').value } }, '已儲存'); if (r) ev = r; };
