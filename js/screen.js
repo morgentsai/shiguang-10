@@ -62,15 +62,15 @@ function bingoView() {
   if (!g) { F.innerHTML = `<div class="s-pad"><p class="s-mid" style="margin:auto">回憶賓果即將開始</p></div>`; return; }
   const T = Object.fromEntries(g.topics.map(t => [t.id, t.title]));
   const top = g.top?.length ? `<ol class="s-rank">${g.top.map(r => `<li><b>${r.rank}</b><span style="flex:1">${esc(r.nick)}</span><span>${r.lines} 線</span></li>`).join('')}</ol>` : '<p class="muted" style="font-size:1.3em">還沒有人連線</p>';
-  const progress = `<p style="font-size:1.4em">第 <b>${g.distinct}</b>／${g.threshold} 個不同主題・已說故事 ${g.shared_count} 人</p>`;
+  const progress = g.threshold ? `<p style="font-size:1.4em">第 <b>${g.distinct}</b>／${g.threshold} 個不同主題・已說故事 ${g.shared_count} 人</p>` : `<p style="font-size:1.4em">已說故事 <b>${g.players - g.remaining}</b>／${g.players} 人・亮過 ${g.distinct} 個主題</p>`;
   let body = '';
   if (g.status === 'prep' || g.status === 'picking') {
-    body = `<div class="s-row"><div style="flex:1"><h1 class="s-title">回憶賓果</h1><p class="s-sub">挑 16 個你想聊的回憶，自己排成 4×4，鎖定卡片。</p>
+    body = `<div class="s-row"><div style="flex:1"><h1 class="s-title">回憶賓果</h1><p class="s-sub">手機上已經幫你隨機發好一張 4×4 賓果卡，不想聊的主題點一下就能換，然後按「就這張」。</p>
       <p style="font-size:1.4em">輪到你時，先說你是誰，再用一句話帶我們回到那一天。<br>別人選了你也有的詞，你的格子也會亮。</p>
       <p class="s-mid" style="text-align:left">已鎖卡 <b>${g.locked_count}</b> 人</p></div><div class="center"><div class="s-qr">${qr(playerUrl)}</div></div></div>`;
   } else if (g.status === 'settled' || g.status === 'ended' && g.settle) {
     const s = g.settle;
-    body = `<h1 class="s-title center">回憶賓果・頒獎</h1>${s.early ? `<p class="center" style="font-size:1.2em">以 ${s.count} 個主題結算</p>` : ''}
+    body = `<h1 class="s-title center">回憶賓果・頒獎</h1><p class="center" style="font-size:1.2em">共亮起 ${s.count} 個主題</p>
       <div class="s-row" style="gap:1.5em">${g.award_names.map((n, i) => { const arr = s[['fast', 'master', 'king'][i]] || []; return `<div class="award"><div class="n">${esc(n)}</div><div class="w">${arr.length ? arr.map(x => esc(x.nick)).join('<br>') : '本場未達成'}</div></div>`; }).join('')}</div>
       ${g.status === 'ended' ? '<p class="s-mid" style="font-family:var(--serif)">下次見面，不用再等十年。</p>' : ''}`;
   } else {

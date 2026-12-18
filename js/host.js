@@ -12,7 +12,7 @@ const screenUrl = () => base + 'screen.html?' + (EVENT === 'shiguang' ? '' : 'e=
 const SEC = [['wall', '那些年，我們的故事'], ['album', '被定格的青春'], ['bingo', '回憶賓果'], ['quiz', '拾光回憶大挑戰'], ['metime', '來自十年前的我'], ['cloud', '我們的十年']];
 const MODES = [['title', '歡迎／標題'], ['slides', '照片留言輪播'], ['bingo', '回憶賓果'], ['quiz', '回憶大挑戰'], ['metime', '安靜書寫'], ['cloud', '文字雲進度'], ['photo_call', '文字雲揭曉＋合照'], ['farewell', '散場']];
 const TABS = [['ov', '總覽與投影'], ['review', '審核'], ['bingo', '回憶賓果'], ['quiz', '回憶大挑戰'], ['cloud', '數字 10'], ['members', '成員'], ['settings', '活動設定']];
-const DEFAULT_TOPICS = `第一次出隊\n熬夜開會\n慶功宴\n吃宵夜\t當時最常去哪裡吃？\n練舞\n感動到哭\n畢業典禮\n通識旅行\n隊輔\n夜教\n活動背心\t你還記得背心的顏色嗎？\n社辦\n大合照\n迎新活動\n團康遊戲\n搬器材\n第一次見面\n當年的綽號\n趕工做道具\n場地布置\n活動主題曲\n臨時改流程\n集合遲到\n深夜談心\n難忘的便當\n一起淋雨\n活動彩排\n經典口頭禪\n意外的小插曲\n最後一次活動`;
+const DEFAULT_TOPICS = `第一次出隊\n熬夜開會\n慶功宴\n吃宵夜\t當時最常去哪裡吃？\n練舞\n感動到哭\n畢業典禮\n通識旅行\n隊輔\n夜教\n活動背心\t你還記得背心的顏色嗎？\n社辦\n大合照\n迎新活動\n團康遊戲\n搬器材\n第一次見面\n當年的綽號\n趕工做道具\n場地布置\n活動主題曲\n臨時改流程\n集合遲到\n深夜談心\n難忘的便當\n一起淋雨\n活動彩排\n經典口頭禪\n意外的小插曲\n最後一次活動\n營火晚會\n熬夜趕報告\n最難忘的老師\n生日驚喜\n一起迷路\n第一次上台`;
 
 function qrImg(text, cell = 5) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createImgTag(cell, 8); } catch { return ''; } }
 async function act(fn, args, okMsg) { try { const r = await rpc(fn, H(args)); if (okMsg) toast(okMsg); return r ?? true; } catch (e) { toast(errMsg(e), 'err'); return null; } }
@@ -147,7 +147,7 @@ function tBingo() {
     else {
       const cands = players.filter(p => !p.shared && p.flag !== 'listener');
       ctl = `<div class="card stack"><div class="row"><h2 class="grow">${P[d.status]}${d.paused ? '（暫停中）' : ''}</h2><button class="small ghost" id="pause">${d.paused ? '▶ 繼續' : '⏸ 暫停'}</button></div>
-        <div class="stat"><div class="s"><span class="small">已說故事</span><b>${d.shared_count}／${players.length} 人</b></div><div class="s"><span class="small">有效主題</span><b>${d.distinct}／${d.threshold} 個</b></div><div class="s"><span class="small">尚未分享（可點名）</span><b>${cands.length}</b></div></div>
+        <div class="stat"><div class="s"><span class="small">已說故事</span><b>${d.shared_count}／${players.length} 人</b></div><div class="s"><span class="small">${d.threshold ? '有效主題' : '亮過的主題'}</span><b>${d.distinct}${d.threshold ? '／' + d.threshold : ''} 個</b></div>${d.threshold ? '' : `<div class="s"><span class="small">還沒講（講完自動結算）</span><b>${d.remaining}</b></div>`}<div class="s"><span class="small">尚未分享（可點名）</span><b>${cands.length}</b></div></div>
         ${t ? `<div class="card" style="background:#FFF6E8"><div class="small muted">本輪分享者</div><h2>${esc(t.nick)}</h2>
             ${t.topic_id ? `<div class="bigtopic">${esc(T[t.topic_id]?.title)}</div>${d.status === 'playing' && d.called.includes(t.topic_id) ? '<p class="small">（重複主題，不加分）</p>' : ''}` : '<p class="muted">等待對方選詞…</p>'}
             ${remain != null ? `<p>倒數 <b>${remain}</b> 秒</p>` : ''}
@@ -194,8 +194,8 @@ function tBingo() {
     $$('[data-unlock]').forEach(b => b.onclick = async () => { await act('host_bingo_unlock', { p_member: b.dataset.unlock }, '已解鎖'); load(); });
   }
   function cfgForm(g, lite = false) {
-    return `${lite ? '' : `<label>詞庫（一行一個；可用「主題 Tab 提示」）</label><textarea id="topics" class="code">${esc(g.topics.map(t => t.title + (t.hint ? '\t' + t.hint : '')).join('\n'))}</textarea><p class="small muted" id="tcount"></p>
-      <label>結算門檻（第幾個不同主題結算）</label><input id="thr" type="number" min="1" value="${g.threshold}">`}
+    return `${lite ? '' : `<label>詞庫（一行一個；可用「主題 Tab 提示」）</label><textarea id="topics" class="code">${esc(g.topics.map(t => t.title + (t.hint ? '\t' + t.hint : '')).join('\n'))}</textarea><p class="small muted" id="tcount">主題數建議比人數多 6 個左右（30 人約 36 個）。</p>
+      <label>結算方式</label><select id="thr">${[0, ...Array.from({ length: Math.max(g.topics.length, 16) }, (_, i) => i + 1).filter(x => x >= 10)].map(x => `<option value="${x}" ${x === g.threshold ? 'selected' : ''}>${x ? `第 ${x} 個不同主題結算` : '每個人講完一輪才結算（建議）'}</option>`).join('')}</select>`}
       <label>每人分享秒數</label><input id="secs" type="number" min="5" value="${g.seconds}">
       <label>三個獎名</label><div class="row">${g.award_names.map((n, i) => `<input data-aw="${i}" value="${esc(n)}" class="grow">`).join('')}</div>`;
   }
@@ -205,7 +205,7 @@ function tBingo() {
     if ($('#topics')) {
       const r = parseTopics($('#topics').value); if (r.errs.length) { toast(r.errs[0], 'err'); return false; }
       if (r.topics.length < 16) { toast(`詞庫只有 ${r.topics.length} 個，至少要 16 個`, 'err'); return false; }
-      thr = +$('#thr').value; if (!(thr >= 1 && thr <= r.topics.length)) { toast(`結算門檻需介於 1 和 ${r.topics.length}`, 'err'); return false; }
+      thr = +$('#thr').value; if (!(thr >= 0 && thr <= r.topics.length)) { toast(`結算門檻需介於 1 和 ${r.topics.length}`, 'err'); return false; }
       topics = r.topics;
     }
     const ok = await act('host_bingo_config', { p_topics: topics, p_threshold: thr, p_seconds: +$('#secs').value, p_awards: aw }, silent === true ? null : '已儲存');
@@ -215,13 +215,13 @@ function tBingo() {
   function drawNew(box) {
     box.innerHTML = `<div class="card stack"><h2>建立回憶賓果</h2>
       <label>詞庫（一行一個；可用「主題 Tab 提示」）</label><textarea id="ntopics" class="code">${esc(DEFAULT_TOPICS)}</textarea>
-      <div class="row"><div class="grow"><label>結算門檻</label><input id="nthr" type="number" value="20"></div><div class="grow"><label>每人秒數</label><input id="nsec" type="number" value="20"></div></div>
+      <div class="row"><div class="grow"><label>結算方式</label><select id="nthr"><option value="0" selected>每個人講完一輪才結算（建議）</option><option value="15">第 15 個不同主題結算</option><option value="20">第 20 個不同主題結算</option></select></div><div class="grow"><label>每人秒數</label><input id="nsec" type="number" value="30"></div></div>
       <label class="check"><input type="checkbox" id="ntest"> 這是試玩場（之後再開正式場）</label>
       <button id="ncreate" class="warm">建立（先進入準備階段）</button></div>`;
     $('#ncreate').onclick = async () => {
       const r = parseTopics($('#ntopics').value); if (r.errs.length) return toast(r.errs[0], 'err');
       if (r.topics.length < 16) return toast('至少 16 個詞', 'err');
-      const thr = +$('#nthr').value; if (!(thr >= 1 && thr <= r.topics.length)) return toast('門檻需介於 1 和詞數之間', 'err');
+      const thr = +$('#nthr').value; if (!(thr >= 0 && thr <= r.topics.length)) return toast('門檻需介於 1 和詞數之間', 'err');
       await act('host_bingo_new', { p_topics: r.topics, p_threshold: thr, p_seconds: +$('#nsec').value, p_awards: null, p_test: $('#ntest').checked }, '已建立'); load();
     };
   }

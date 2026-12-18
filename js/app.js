@@ -392,9 +392,11 @@ function renderBingo() {
         draft = { gid: st.id, cells: (local && local.gid === st.id && !st.card.locked && local.cells.some(Boolean) && local.t > Date.parse(st.now) - 864e5) ? local.cells : st.card.cells.map(x => x || '') };
       }
       if (st && !draft) draft = { gid: st.id, cells: Array(16).fill('') };
+      if (st?.status === 'picking' && !st.card?.locked && !draft.cells.some(Boolean)) { dealCard(); }
       draw();
     } catch (e) { toast(errMsg(e), 'err'); }
   }
+  function dealCard() { draft.cells = shuffle(st.topics.map(t => t.id)).slice(0, 16); sel = null; saveDraft(); }
   function saveDraft() {
     localStorage.setItem(dkey, JSON.stringify({ gid: st.id, cells: draft.cells, t: Date.now() }));
     clearTimeout(saving); saving = setTimeout(async () => { try { await rpc('bingo_save_card', P({ p_cells: draft.cells })); } catch (e) { if (!/NOT_PICKING|LOCKED/.test(e.message)) toast(errMsg(e), 'err'); } }, 600);
@@ -409,34 +411,20 @@ function renderBingo() {
   function cellHTML(id, i, cls = '') { const t = tmap()[id]; return `<button class="cell ${id ? '' : 'empty'} ${cls}" data-i="${i}" aria-label="第 ${i + 1} 格 ${t ? esc(t.title) : '空格'}">${t ? esc(t.title) : '＋'}</button>`; }
   function drawPicker(box) {
     const used = new Set(draft.cells.filter(Boolean)); const n = used.size;
-    box.innerHTML = `<p><b>挑 16 個你想聊的回憶</b>，自己排成 4×4。橫、直、斜四格全亮就連成一線。</p>
-      <div class="row" style="justify-content:space-between"><span class="pill">已選 ${n}／16</span><span class="small muted">點詞填入${sel != null ? '選取的格子' : '第一個空格'}；點兩格可互換</span></div>
+    if (n < 16) { const rest = shuffle(st.topics.map(t => t.id).filter(id => !used.has(id))); draft.cells = draft.cells.map(x => x || rest.pop() || ''); saveDraft(); return drawPicker(box); }
+    const T = tmap();
+    box.innerHTML = `<div class="card stack" style="margin-bottom:10px"><b>這是系統隨機發給你的賓果卡</b>
+        <span class="small">直接按「就這張」就好。有不想聊的主題，點那一格，再從下面挑一個換上。</span></div>
       <div class="bgrid" style="margin:10px auto">${draft.cells.map((id, i) => cellHTML(id, i, sel === i ? 'sel' : '')).join('')}</div>
-      <div class="row" style="justify-content:center;margin-bottom:10px">
-        <button class="small ghost" id="brm" ${sel == null || !draft.cells[sel] ? 'disabled' : ''}>移除這格</button>
-        <button class="small ghost" id="bfill" ${n >= 16 ? 'disabled' : ''}>幫我補滿</button>
-        <button class="small ghost" id="bshuf" ${n < 2 ? 'disabled' : ''}>隨機重排</button>
-        <button class="small ghost" id="bclr" ${!n ? 'disabled' : ''}>清空</button></div>
-      <div class="topics">${st.topics.map(t => `<button data-t="${esc(t.id)}" class="${used.has(t.id) ? 'used' : ''}" title="${esc(t.hint || '')}">${esc(t.title)}</button>`).join('')}</div>
-      <p class="small muted" id="hint"></p>
-      <button id="block" style="width:100%;margin-top:12px" ${n < 16 ? 'disabled' : ''}>就這張，鎖定賓果卡</button>`;
-    $$('.cell', box).forEach(c => c.onclick = () => {
-      const i = +c.dataset.i;
-      if (sel == null) sel = i; else if (sel === i) sel = null; else { [draft.cells[sel], draft.cells[i]] = [draft.cells[i], draft.cells[sel]]; sel = null; saveDraft(); }
-      drawPicker(box);
-    });
-    $$('.topics button', box).forEach(b => b.onclick = () => {
-      const id = b.dataset.t; const t = tmap()[id];
-      $('#hint').textContent = t?.hint ? '提示：' + t.hint : '';
-      if (used.has(id)) { const at = draft.cells.indexOf(id); sel = at; drawPicker(box); $('#hint').textContent = `「${t.title}」已在第 ${at + 1} 格。` + (t.hint ? ' 提示：' + t.hint : ''); return; }
-      let i = sel != null ? sel : draft.cells.findIndex(x => !x);
-      if (i < 0) { toast('卡片已滿，先點一格再換詞'); return; }
-      draft.cells[i] = id; sel = null; saveDraft(); drawPicker(box); if (t?.hint) $('#hint').textContent = '提示：' + t.hint;
-    });
-    $('#brm').onclick = () => { draft.cells[sel] = ''; sel = null; saveDraft(); drawPicker(box); };
-    $('#bfill').onclick = () => { const rest = shuffle(st.topics.map(t => t.id).filter(id => !used.has(id))); draft.cells = draft.cells.map(x => x || rest.pop() || ''); saveDraft(); drawPicker(box); };
-    $('#bshuf').onclick = () => { draft.cells = shuffle(draft.cells); saveDraft(); drawPicker(box); };
-    $('#bclr').onclick = () => { if (confirm('清空整張卡？')) { draft.cells = Array(16).fill(''); sel = null; saveDraft(); drawPicker(box); } };
+      <button id="block" class="warm" style="width:100%">就這張，鎖定賓果卡</button>
+      <div class="row" style="justify-content:center;margin:10px 0"><button class="small ghost" id="bdeal">整張重抽</button></div>
+      ${sel != null ? `<div class="card stack" id="swap"><span class="small">把第 ${sel + 1} 格「<b>${esc(T[draft.cells[sel]]?.title)}</b>」換成：</span>
+        <div class="topics">${st.topics.filter(t => !used.has(t.id)).map(t => `<button data-t="${esc(t.id)}" title="${esc(t.hint || '')}">${esc(t.title)}</button>`).join('')}</div>
+        <button class="small ghost" id="bcancel">不換了</button></div>` : '<p class="small muted center">點任何一格就能換主題。</p>'}`;
+    $$('.cell', box).forEach(c => c.onclick = () => { const k = +c.dataset.i; sel = sel === k ? null : k; drawPicker(box); if (sel != null) $('#swap')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+    $$('.topics button', box).forEach(b => b.onclick = () => { draft.cells[sel] = b.dataset.t; sel = null; saveDraft(); drawPicker(box); });
+    $('#bcancel') && ($('#bcancel').onclick = () => { sel = null; drawPicker(box); });
+    $('#bdeal').onclick = () => { dealCard(); drawPicker(box); };
     $('#block').onclick = async () => {
       if (!confirm('開始後不能換格，請確認排列。確定鎖定？')) return;
       try { clearTimeout(saving); await rpc('bingo_lock_card', P({ p_cells: draft.cells })); localStorage.removeItem(dkey); toast('已鎖定！等待開始'); load(); } catch (e) { toast(errMsg(e), 'err'); }
@@ -479,12 +467,13 @@ function renderBingo() {
     const settled = st.settle;
     const award = (name, arr) => `<div class="s"><span class="small">${esc(name)}</span><b style="font-size:1rem">${arr && arr.length ? arr.map(x => esc(x.nick)).join('、') : '本場未達成'}</b></div>`;
     box.innerHTML = `
-      ${settled ? `<div class="card" style="background:#F4EBD6"><b>成績已結算</b>${settled.early ? `（以 ${settled.count} 個主題提早結算）` : ''}<div class="stat" style="margin-top:8px">${award(st.award_names[0], settled.fast)}${award(st.award_names[1], settled.master)}${award(st.award_names[2], settled.king)}</div></div>` : ''}
+      ${settled ? `<div class="card" style="background:#F4EBD6"><b>成績已結算</b>${settled.early ? `（主持人提早結算，${settled.count} 個主題）` : ''}<div class="stat" style="margin-top:8px">${award(st.award_names[0], settled.fast)}${award(st.award_names[1], settled.master)}${award(st.award_names[2], settled.king)}</div></div>` : ''}
       ${turnHtml}
       ${card ? cellsHtml : `<div class="card small muted center" style="margin:10px 0">${st.status === 'picking' ? '' : '你這場是旁觀者（沒有鎖定卡片），仍可在自由分享時間分享。'}</div>`}
       ${card ? `<p class="center"><b>${st.my_lines}</b> 條線　<span class="small muted">（亮格 ${card.filter(id => settledCalled.includes(id)).length}）</span>${settled ? '<span class="small muted">　淡藍框＝自由分享時新亮的回憶</span>' : ''}</p>` : ''}
       ${flags}
-      <div class="stat" style="margin:12px 0"><div class="s"><span class="small">有效主題</span><b>${st.distinct}／${st.threshold}</b></div><div class="s"><span class="small">已說故事</span><b>${st.shared_count} 人</b></div></div>
+      <div class="stat" style="margin:12px 0">${st.threshold ? `<div class="s"><span class="small">有效主題</span><b>${st.distinct}／${st.threshold}</b></div><div class="s"><span class="small">已說故事</span><b>${st.shared_count} 人</b></div>` : `<div class="s"><span class="small">已說故事</span><b>${st.players - st.remaining}／${st.players} 人</b></div><div class="s"><span class="small">亮過的主題</span><b>${st.distinct} 個</b></div>`}</div>
+      ${!st.threshold && st.status === 'playing' ? '<p class="small muted center">每個人都講完一輪就結算。</p>' : ''}
       ${st.top && st.top.length ? `<h3>${settled ? '最終排名' : '目前前五名'}</h3><ol class="rank">${st.top.map(r => `<li><b>${r.rank}</b><span class="grow">${esc(r.nick)}</span><span>${r.lines} 線</span></li>`).join('')}</ol>` : ''}
       ${st.recent?.length ? `<h3>公布紀錄</h3><ul class="small">${st.recent.map(r => `<li>${esc(r.nick || '—')}：${esc(T[r.topic_id]?.title)}${r.new ? '' : '（重複，不加分）'}${r.phase === 'free' ? '（自由分享）' : ''}</li>`).join('')}</ul>` : ''}`;
     if (card && st.my_turn && t?.state !== 'sharing') $$('.cell', box).forEach(c => c.onclick = () => { pending = card[+c.dataset.i]; drawGame(box); });
