@@ -111,9 +111,17 @@ function renderHome() {
 }
 
 /* ---------- 匿名留言牆 ---------- */
+const STARTERS = {
+  '初次相遇': ['其實一開始是因為', '被朋友拉進來的，', '第一次來的時候，'],
+  '難忘回憶': ['我會選那次', '最難忘的是', '到現在還記得'],
+  '青春趣事': ['想到就笑的是', '那次有人', '我們居然'],
+  '悄悄改變': ['通識讓我學會', '我變得更', '後來才發現'],
+  '留給我們': ['謝謝當年的我們，', '想對大家說：', '十年後的我們，'],
+};
 const REACTS = [['same', '❤️', '我也有同感'], ['laugh', '😂', '我還記得'], ['miss', '🥹', '好懷念'], ['there', '🙋', '我也在場']];
 function renderWall() {
   let qs = [], posts = [], filter = '', sort = 'new', tab = 'wall', editing = null, seed = Math.random();
+  let qi = 0, sent = 0, consent = null;
   const ro = secStatus('wall') === 'view';
   view.innerHTML = `<h1>那些年，我們的故事</h1>
    <p class="small muted">其他人看不到你的名字，但故事本身仍可能被熟人認出。</p>
@@ -149,7 +157,51 @@ function renderWall() {
     try { const r = await rpc('wall_react', P({ p_post: id, p_kind: p.mine_reaction === k ? null : k })); Object.assign(p, r); draw(); }
     catch (e) { toast(errMsg(e), 'err'); }
   }
-  function drawWrite(box) {
+  function drawWrite(box) { if (editing) return drawEdit(box); drawQuick(box); }
+  /* 快速填寫：一次一題、點選開頭句、一鍵送出或跳過 */
+  function drawQuick(box) {
+    const act = qs.filter(q => q.active);
+    if (!act.length) { box.innerHTML = `<div class="card center muted">目前沒有開放的題目。</div>`; return; }
+    if (consent === null) {
+      box.innerHTML = `<div class="card stack center">
+        <h3 style="margin:0">一題一句就好，大約 1 分鐘</h3>
+        <p class="small muted">共 ${act.length} 題，每題點一句開頭再補幾個字就好，不想寫就按跳過。<br>請不要指名他人或寫入敏感細節，送出後會先經主辦審核。</p>
+        <p class="small" style="margin:4px 0 0">先選一次：你的回憶可以怎麼用？（之後每一則都能在「我的拾光」修改或撤回）</p>
+        <button id="cAll" class="warm">可以匿名投影，也可以收進紀念冊</button>
+        <button id="cWall" class="ghost">只放在留言牆就好</button></div>`;
+      $('#cAll').onclick = () => { consent = { s: true, b: true }; drawQuick(box); };
+      $('#cWall').onclick = () => { consent = { s: false, b: false }; drawQuick(box); };
+      return;
+    }
+    if (qi >= act.length) {
+      box.innerHTML = `<div class="card stack center"><div style="font-size:2rem" aria-hidden="true">🎉</div>
+        <h3 style="margin:0">${sent ? `謝謝你留下 ${sent} 段回憶` : '沒關係，想到再來寫'}</h3>
+        ${sent ? '<p class="small muted">審核通過後就會出現在便條牆上。</p>' : ''}
+        <div class="row"><button class="ghost grow" id="again">再寫一輪</button><button class="grow" id="toWall">去看便條牆</button></div></div>`;
+      $('#again').onclick = () => { qi = 0; drawQuick(box); };
+      $('#toWall').onclick = () => { tab = 'wall'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'wall')); load(); };
+      return;
+    }
+    const q = act[qi], starters = STARTERS[q.title] || [];
+    box.innerHTML = `<form class="card stack" id="qform">
+      <div class="row small muted"><span class="grow">第 ${qi + 1} / ${act.length} 題</span><span aria-hidden="true">${'●'.repeat(qi + 1)}${'○'.repeat(act.length - qi - 1)}</span></div>
+      <div><div class="note-q">${esc(q.title)}</div><h3 style="margin:4px 0 0">${esc(q.prompt)}</h3></div>
+      ${starters.length ? `<div class="chips" role="group" aria-label="點一句當開頭">${starters.map(t => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>` : ''}
+      <textarea id="qt" maxlength="${q.max_len || 300}" aria-label="你的回憶" placeholder="一句話也可以" style="min-height:96px"></textarea>
+      <div class="row"><button type="button" class="ghost" id="skip">跳過</button><button type="submit" class="grow warm" id="send">送出，下一題 →</button></div>
+    </form>`;
+    const t = $('#qt');
+    const upd = () => { $('#send').disabled = !t.value.trim(); };
+    t.oninput = upd; upd();
+    $$('.chip', box).forEach(c => c.onclick = () => { const v = t.value.trim(); t.value = (v && !starters.includes(v)) ? v + c.textContent : c.textContent; t.focus(); t.setSelectionRange(t.value.length, t.value.length); upd(); });
+    $('#skip').onclick = () => { qi++; drawQuick(box); };
+    $('#qform').onsubmit = async e => {
+      e.preventDefault(); const b = $('#send'); const v = t.value.trim(); if (!v || starters.includes(v)) return toast('再補幾個字吧', 'err'); b.disabled = true;
+      try { await rpc('wall_submit', P({ p_question: q.id, p_body: v, p_screen: consent.s, p_book: consent.b, p_post: null })); sent++; qi++; toast('收到了！'); drawQuick(box); }
+      catch (err) { toast(errMsg(err), 'err'); b.disabled = false; }
+    };
+  }
+  function drawEdit(box) {
     const act = qs.filter(q => q.active || (editing && editing.question_id === q.id));
     const cur = editing || { question_id: act[0]?.id, body: '', allow_screen: false, allow_book: false };
     box.innerHTML = `<form class="card stack" id="wform">

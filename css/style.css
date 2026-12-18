@@ -111,3 +111,6 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .reduce-motion *{transition:none!important;animation:none!important}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--paper2);color:var(--green);border-color:var(--line);min-height:40px;padding:6px 14px;font-size:.95rem}.chip:active{background:var(--yellow)}
+.note-q{font-size:.85rem;color:var(--orange);font-weight:700}
