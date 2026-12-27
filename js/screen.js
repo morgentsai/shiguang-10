@@ -1,6 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612270749';
-import { $, esc, shuffle } from './util.js?v=202612270749';
-import { drawCloud10 } from './cloud10.js?v=202612270749';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612270835';
+import { $, $$, esc, shuffle } from './util.js?v=202612270835';
+import { avatarSVG } from './avatars.js?v=202612270835';
+import { confetti, countUp } from './fx.js?v=202612270835';
+import { drawCloud10 } from './cloud10.js?v=202612270835';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -89,32 +91,85 @@ function bingoView() {
 }
 
 /* 回憶大挑戰 */
+/* 拾光回憶大挑戰（Kahoot 風格）：只在場景改變時重畫，其餘只更新數字，避免動畫重播 */
+const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#26890C', '■']];
+let qzScene = '', qzSeen = new Set(), qzBoardTimer = null;
 function quizView() {
   const g = st.payload;
-  if (!g) { F.innerHTML = `<div class="s-pad"><p class="s-mid" style="margin:auto">拾光回憶大挑戰即將開始</p></div>`; return; }
+  const key = g ? [g.id, g.status, g.idx, g.paused ? 'p' : ''].join('|') : 'none';
+  if (key === qzScene && F.querySelector('.qzs')) return quizPatch(g);
+  qzScene = key; clearTimeout(qzBoardTimer); clearInterval(tick); tick = null;
+  if (!g) { F.innerHTML = `<div class="qzs"><div class="qzs-center"><h1 class="qzs-title">拾光回憶大挑戰</h1><p class="qzs-sub">即將開始</p></div></div>`; return; }
   const q = g.question;
-  const top = n => g.top?.length ? `<ol class="s-rank">${g.top.filter(r => r.rank <= n).map(r => `<li><b>${r.rank}</b><span style="flex:1">${esc(r.nick)}</span><span>${r.total}</span></li>`).join('')}</ol>` : '<p class="muted">尚無得分</p>';
-  let body;
-  if (g.status === 'lobby' || !q) body = `<div class="s-row"><div style="flex:1"><h1 class="s-title">拾光回憶大挑戰</h1><p class="s-sub">從首頁點「拾光回憶大挑戰」→「加入挑戰」。</p><p style="font-size:1.4em">看完題目再選，送出後就不能改。越快答對分數越高。</p><p class="s-mid" style="text-align:left">已加入 <b>${g.players}</b> 人</p></div><div class="s-qr">${qr(playerUrl)}</div></div>`;
-  else if (g.status === 'ended') body = `<h1 class="s-title center">最終排名</h1><div style="max-width:60%;margin:1em auto;width:100%">${top(3)}</div>`;
-  else {
-    const rev = g.status === 'revealed'; const tot = Object.values(q.dist || {}).reduce((a, b) => a + b, 0) || 1;
-    body = `<p style="font-size:1.2em;color:var(--muted)">${q.usage === 'practice' ? '練習題' : `第 ${q.number}／${g.main_q} 題`}${q.voided ? '・此題作廢' : ''}</p>
-      <h1 class="s-title" style="font-size:2.6em;font-family:var(--sans)">${esc(q.prompt)}</h1>
-      <div style="display:flex;gap:2em;flex:1;min-height:0"><div style="flex:2">${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}" style="max-height:14em;border-radius:.6em">` : ''}
-        <div class="s-opts">${q.options.map(o => `<div class="${rev && o.id === q.correct ? 'ok' : ''}"><span class="k">${esc(o.id)}</span><span style="flex:1">${esc(o.text)}</span>${rev ? `<span>${q.dist?.[o.id] || 0} 人</span>` : ''}</div>`).join('')}</div>
-        ${g.status === 'open' ? `<div style="margin-top:1.2em"><div class="s-bar"><i id="qbar"></i></div><p style="font-size:1.4em" id="qtxt"></p></div>` : ''}
-        ${g.status === 'closed' ? '<p class="s-mid">時間到！</p>' : ''}
-        ${rev && q.story ? `<p style="font-size:1.5em;font-family:var(--serif);margin-top:1em">${esc(q.story)}</p>` : ''}</div>
-      ${rev ? `<div style="flex:1"><h2>目前排名</h2>${top(5)}</div>` : ''}</div>`;
+  if (g.status === 'lobby' || !q) return qzLobby(g);
+  if (g.status === 'ended') return qzEnd(g);
+  if (g.status === 'revealed') return qzReveal(g, q);
+  return qzQuestion(g, q);
+}
+function quizPatch(g) {
+  const p = $('#qzsPlayers'); if (p) p.textContent = g.players;
+  const a = $('#qzsAns'); if (a) a.textContent = g.answered;
+  const r = $('#qzsRoster');
+  if (r && g.roster) g.roster.slice().reverse().forEach(x => { const k = x.nick + '|' + x.avatar; if (qzSeen.has(k)) return; qzSeen.add(k);
+    r.insertAdjacentHTML('beforeend', `<div class="qzs-pl pop"><span class="qz-ava md">${avatarSVG(x.avatar)}</span><span>${esc(x.nick)}</span></div>`); });
+}
+function qzLobby(g) {
+  qzSeen = new Set();
+  F.innerHTML = `<div class="qzs qzs-lobby"><div class="qzs-top"><div><div class="qzs-en">Ten Years, Still Us.</div><h1 class="qzs-title">拾光回憶大挑戰</h1>
+      <p class="qzs-sub">手機掃碼 → 點「拾光回憶大挑戰」→ 取暱稱、選角色</p></div>
+      <div class="qzs-join"><div class="s-qr">${qr(playerUrl)}</div></div></div>
+    <div class="qzs-countbar"><span class="qzs-count"><b id="qzsPlayers">${g.players}</b> 位玩家</span><span class="qzs-hint">答對又越快，分數越高</span></div>
+    <div class="qzs-roster" id="qzsRoster"></div></div>`;
+  quizPatch(g);
+}
+function qzQuestion(g, q) {
+  const label = q.usage === 'practice' ? '練習題' : `第 ${q.number} / ${g.main_q} 題`;
+  F.innerHTML = `<div class="qzs qzs-q"><div class="qzs-qhead"><span class="qzs-tag">${label}</span>${q.voided ? '<span class="qzs-tag warn">此題作廢</span>' : ''}<span class="qzs-ansct">已作答 <b id="qzsAns">${g.answered}</b> / ${g.players}</span></div>
+    <div class="qzs-prompt">${esc(q.prompt)}</div>
+    <div class="qzs-mid">${q.image_url ? `<img class="qzs-img" src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
+      <div class="qzs-clock ${g.status === 'closed' ? 'done' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="qzsRing"/></svg><span id="qzsSec">${g.status === 'closed' ? '0' : ''}</span></div></div>
+    ${g.status === 'closed' ? '<div class="qzs-timeup">時間到！</div>' : ''}
+    <div class="qzs-opts n${q.options.length}">${q.options.map((o, i) => `<div class="qzs-opt in" style="--c:${QCOL[i][0]};animation-delay:${.08 * i}s"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div>`).join('')}</div></div>`;
+  if (g.status === 'open' && g.deadline) {
+    const ring = $('#qzsRing'), C = 2 * Math.PI * 52; ring.style.strokeDasharray = C;
+    const upd = () => { const r = Math.max(0, (Date.parse(g.deadline) - serverNow()) / 1000); ring.style.strokeDashoffset = C * (1 - r / q.seconds);
+      const s = $('#qzsSec'); if (s) s.textContent = g.paused ? '⏸' : Math.ceil(r); ring.classList.toggle('hurry', r <= 5); };
+    upd(); if (!g.paused) tick = setInterval(upd, 100);
   }
-  F.innerHTML = `<div class="s-pad">${body}</div>${foot()}`;
-  clearInterval(tick); tick = null;
-  if (g.status === 'open' && g.deadline) tick = setInterval(() => {
-    const r = Math.max(0, (Date.parse(g.deadline) - serverNow()) / 1000);
-    const b = $('#qbar'); if (b) b.style.width = (r / q.seconds) * 100 + '%';
-    const t = $('#qtxt'); if (t) t.textContent = g.paused ? '暫停中' : `剩 ${Math.ceil(r)} 秒・已作答 ${g.answered}／${g.players}`;
-  }, 250);
+}
+function qzReveal(g, q) {
+  const tot = Object.values(q.dist || {}).reduce((a, b) => a + b, 0), max = Math.max(1, ...Object.values(q.dist || {}));
+  const practice = q.usage === 'practice';
+  F.innerHTML = `<div class="qzs qzs-rev"><div class="qzs-qhead"><span class="qzs-tag">${practice ? '練習題' : `第 ${q.number} / ${g.main_q} 題`}</span><span class="qzs-ansct">答對 <b>${q.right_n || 0}</b> / ${tot} 人</span></div>
+    <div class="qzs-prompt sm">${esc(q.prompt)}</div>
+    <div class="qzs-bars">${q.options.map((o, i) => { const n = q.dist?.[o.id] || 0, ok = o.id === q.correct; return `<div class="qzs-barcol ${ok ? 'ok' : 'dim'}" style="--c:${QCOL[i][0]}">
+      <div class="qzs-barwrap"><div class="qzs-barfill" style="--h:${(n / max) * 100}%"></div></div><div class="qzs-barn">${n}${ok ? ' ✓' : ''}</div>
+      <div class="qzs-barlab"><span class="qz-shape">${QCOL[i][1]}</span>${esc(o.text)}</div></div>`; }).join('')}</div>
+    ${q.story ? `<div class="qzs-story">${esc(q.story)}</div>` : ''}
+    ${practice ? '' : '<div class="qzs-next">排行榜即將出現…</div>'}</div>`;
+  if (!practice && g.top) qzBoardTimer = setTimeout(() => qzBoard(g, q), 6500);
+}
+function qzBoard(g, q) {
+  const rows = g.top.slice(0, 5);
+  const prev = [...rows].sort((a, b) => (a.prev_rank || 99) - (b.prev_rank || 99) || b.prev_total - a.prev_total);
+  F.innerHTML = `<div class="qzs qzs-board"><h1 class="qzs-title center">排行榜</h1><p class="qzs-sub center">第 ${q.number} / ${g.main_q} 題後</p>
+    <div class="qzs-rows">${rows.map((r, i) => { const mv = r.prev_rank ? r.prev_rank - r.rank : 0; return `<div class="qzs-row" data-i="${i}" style="--d:${i * .12}s">
+      <b class="rk">${r.rank}</b><span class="qz-ava md">${avatarSVG(r.avatar)}</span><span class="nm">${esc(r.nick)}${mv > 0 ? `<span class="up">▲${mv}</span>` : ''}</span>
+      ${r.gain ? `<span class="gain">+${r.gain}</span>` : ''}<span class="pts" data-from="${r.prev_total}" data-to="${r.total}">${r.prev_total.toLocaleString()}</span></div>`; }).join('')}</div></div>`;
+  // 先依上一題的順序排，再滑到新名次（FLIP）
+  const els = $$('.qzs-row'), h = els[0]?.offsetHeight + 14 || 0;
+  els.forEach((el, i) => { const p = prev.indexOf(rows[i]); el.style.transform = `translateY(${(p - i) * h}px)`; });
+  setTimeout(() => {
+    els.forEach(el => { el.style.transition = 'transform .9s cubic-bezier(.2,.8,.2,1)'; el.style.transform = 'none'; });
+    $$('.qzs-row .pts').forEach(el => countUp(el, +el.dataset.from, +el.dataset.to, 1100));
+  }, 900);
+}
+function qzEnd(g) {
+  const top = g.top || [], p = [top[1], top[0], top[2]];
+  F.innerHTML = `<div class="qzs qzs-end"><h1 class="qzs-title center">最終頒獎台</h1>
+    <div class="qzs-podium">${p.map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}" style="--d:${[1.2, 2.4, .2][i]}s"><span class="qz-ava lg">${avatarSVG(r.avatar)}</span><div class="nm">${esc(r.nick)}</div><div class="pt">${r.total.toLocaleString()}</div><div class="blk">${['🥈', '🥇', '🥉'][i]}<b>${r.rank}</b></div></div>` : '<div class="pd empty"></div>').join('')}</div>
+    ${top.length > 3 ? `<div class="qzs-rest">${top.slice(3, 10).map(r => `<span><b>${r.rank}</b><span class="qz-ava xs">${avatarSVG(r.avatar)}</span>${esc(r.nick)}・${r.total.toLocaleString()}</span>`).join('')}</div>` : ''}</div>`;
+  setTimeout(() => confetti({ host: F, count: 220, duration: 4200 }), 2700);
 }
 function meView() {
   F.innerHTML = `<div class="s-pad" style="justify-content:center;align-items:center;text-align:center;background:#FFFEFA">

@@ -1,7 +1,9 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612270749';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612270749';
-import { renderMeTime } from './metime.js?v=202612270749';
-import { drawCloud10 } from './cloud10.js?v=202612270749';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612270835';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612270835';
+import { renderMeTime } from './metime.js?v=202612270835';
+import { drawCloud10 } from './cloud10.js?v=202612270835';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612270835';
+import { confetti, countUp } from './fx.js?v=202612270835';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null;
@@ -557,60 +559,131 @@ function popBingo() {
 }
 
 /* ---------- 拾光回憶大挑戰 ---------- */
+const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#26890C', '■']];
 function renderQuiz() {
-  let st = null, sending = false;
-  view.innerHTML = `<h1>拾光回憶大挑戰</h1><div id="qbody"><p class="muted">載入中…</p></div>`;
+  let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null;
+  view.innerHTML = `<div id="qbody" class="qz"><p class="muted">載入中…</p></div>`;
   async function load() { try { st = await rpc('quiz_state', P()); syncClock(st?.now); draw(); } catch (e) { toast(errMsg(e), 'err'); } }
+  const box = () => $('#qbody');
+  function sceneKey() {
+    if (!st) return 'none';
+    if (!st.joined || editing) return 'join';
+    return [st.status, st.idx, st.status === 'open' ? (st.my_answer?.choice || myChoice || '') + (st.can_answer ? 'c' : '') : '', st.paused ? 'p' : ''].join('|');
+  }
   function draw() {
-    const box = $('#qbody'); if (!box) return;
-    if (!st) { box.innerHTML = `<div class="card center muted">挑戰還沒開始，主持人開場後這裡會自動更新。</div>`; return; }
-    if (!st.joined) {
-      box.innerHTML = `<div class="card center stack"><p>看完題目再選，送出後就不能改了。<br>越快答對分數越高，每一題揭曉後一起聊聊當時發生了什麼。</p>
-        <button id="qj" class="warm" ${st.status === 'ended' ? 'disabled' : ''}>加入挑戰</button>${st.status !== 'lobby' && st.status !== 'ended' ? '<p class="small muted">中途加入會從下一題開始作答。</p>' : ''}</div>`;
-      $('#qj').onclick = async () => { try { await rpc('quiz_join', P()); load(); } catch (e) { toast(errMsg(e), 'err'); } };
+    const b = box(); if (!b) return;
+    const k = sceneKey();
+    if (k === scene) return patch();
+    scene = k;
+    if (!st) { b.innerHTML = `<div class="qz-card center"><div class="qz-big">⏳</div><h2>挑戰還沒開始</h2><p class="muted">主持人開場後這裡會自動更新。</p></div>`; return; }
+    if (!st.joined || editing) return drawJoin(b);
+    const q = st.question;
+    if (st.status === 'lobby' || !q) return drawLobby(b);
+    if (st.status === 'ended') return drawEnd(b);
+    if (st.status === 'open') return drawOpen(b, q);
+    if (st.status === 'closed') { b.innerHTML = head(q) + `<div class="qz-card center"><div class="qz-big">⏰</div><h2>時間到！</h2><p class="muted">看大螢幕，答案馬上揭曉。</p></div>`; return; }
+    if (st.status === 'revealed') return drawReveal(b, q);
+  }
+  function patch() {
+    if (!st) return;
+    const n = $('#qzPlayers'); if (n) n.textContent = st.players;
+    const r = $('#qzRoster'); if (r && st.roster) r.innerHTML = rosterHTML(st.roster);
+    const a = $('#qzAns'); if (a) a.textContent = st.answered;
+  }
+  const me_ = () => `<span class="qz-ava sm">${avatarSVG(st.my_avatar)}</span><b>${esc(st.my_nick)}</b>`;
+  const head = q => `<div class="qz-head"><span>${q ? (q.usage === 'practice' ? '練習題・不計分' : `第 ${q.number} / ${st.main_q} 題`) : ''}</span><span class="qz-me">${me_()}<span class="qz-score">${(st.my_total || 0).toLocaleString()}</span></span></div>`;
+  const rosterHTML = list => list.slice(0, 40).map(p => `<span class="qz-chip"><span class="qz-ava xs">${avatarSVG(p.avatar)}</span>${esc(p.nick)}</span>`).join('') + (list.length > 40 ? `<span class="qz-chip">＋${list.length - 40}</span>` : '');
+
+  function drawJoin(b) {
+    pickAv = pickAv || st.my_avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
+    pickNick = pickNick ?? (st.joined ? st.my_nick : st.default_nick || '');
+    if (st.status === 'ended') { b.innerHTML = `<div class="qz-card center"><h2>這場挑戰已經結束</h2></div>`; return; }
+    b.innerHTML = `<div class="qz-card qz-join">
+      <h2 class="center">${editing ? '換個造型' : '加入拾光回憶大挑戰'}</h2>
+      <div class="qz-preview"><span class="qz-ava xl pop">${avatarSVG(pickAv)}</span><div class="qz-pname">${esc(pickNick || '你的暱稱')}</div><div class="muted small">${esc(avatar(pickAv).name)}</div></div>
+      <label for="qzNick">遊戲暱稱（會顯示在大螢幕排行榜）</label>
+      <input id="qzNick" maxlength="12" value="${esc(pickNick)}" placeholder="例如：沙龍小天王">
+      <div class="small muted" style="margin:12px 0 6px">選一個你的角色</div>
+      <div class="qz-avgrid" role="radiogroup" aria-label="選擇頭像">${AVATARS.map(a => `<button type="button" role="radio" aria-checked="${a.id === pickAv}" aria-label="${a.name}" data-av="${a.id}" class="${a.id === pickAv ? 'on' : ''}">${a.svg}</button>`).join('')}</div>
+      <button id="qzGo" class="qz-btn">${editing ? '儲存' : '就是我了，加入！'}</button>
+      ${editing ? '<button id="qzCancel" class="ghost" style="width:100%;margin-top:8px">取消</button>' : ''}
+      ${!st.joined && st.status !== 'lobby' && st.idx >= 0 ? '<p class="small muted center">遊戲進行中，加入後從下一題開始作答。</p>' : ''}
+      <p class="small muted center">答對又越快，分數越高（每題 500～1000 分）。</p></div>`;
+    $('#qzNick').oninput = e => { pickNick = e.target.value; $('.qz-pname').textContent = pickNick || '你的暱稱'; };
+    $$('[data-av]').forEach(x => x.onclick = () => { pickAv = x.dataset.av; scene = ''; draw(); $('#qzNick')?.focus(); });
+    $('#qzGo').onclick = async () => {
+      const nk = ($('#qzNick').value || '').trim(); if (!nk) return toast('先取個暱稱吧', 'err');
+      $('#qzGo').disabled = true;
+      try { await rpc('quiz_join_as', P({ p_nick: nk, p_avatar: pickAv })); editing = false; scene = ''; await load(); }
+      catch (e) { toast(errMsg(e), 'err'); $('#qzGo').disabled = false; }
+    };
+    $('#qzCancel') && ($('#qzCancel').onclick = () => { editing = false; scene = ''; draw(); });
+  }
+  function drawLobby(b) {
+    b.innerHTML = `<div class="qz-card center qz-lobby">
+      <div class="qz-ava xl bob">${avatarSVG(st.my_avatar)}</div>
+      <h2 style="margin:.4em 0 0">${esc(st.my_nick)}</h2>
+      <p class="qz-ok">你已進入遊戲！</p>
+      <div class="qz-count"><b id="qzPlayers">${st.players}</b><span>位玩家已加入</span></div>
+      <p class="muted small">看大螢幕，主持人開始後題目會出現在這裡。</p>
+      <button class="ghost small" id="qzEdit">換暱稱或角色</button></div>
+      <div class="qz-roster" id="qzRoster">${rosterHTML(st.roster || [])}</div>`;
+    $('#qzEdit').onclick = () => { editing = true; pickAv = st.my_avatar; pickNick = st.my_nick; scene = ''; draw(); };
+  }
+  function drawOpen(b, q) {
+    const my = st.my_answer?.choice || myChoice;
+    if (my) {
+      const i = q.options.findIndex(o => o.id === my);
+      b.innerHTML = head(q) + `<div class="qz-locked" style="--c:${QCOL[i]?.[0] || '#333'}"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><h2>答案已鎖定！</h2><p>${esc(q.options[i]?.text || '')}</p><p class="small">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p></div>`;
       return;
     }
-    const q = st.question;
-    const head = `<div class="row small muted" style="justify-content:space-between"><span>${q ? (q.usage === 'practice' ? '練習題（不計分）' : `第 ${q.number}／${st.main_q} 題`) : ''}</span><span>我的分數 <b>${st.my_total}</b>${st.my_rank ? `・第 ${st.my_rank} 名` : ''}</span></div>`;
-    if (st.status === 'lobby' || !q) { box.innerHTML = head + `<div class="card center">已加入 ✓<p class="small muted">等主持人出第一題。目前 ${st.players} 人加入。</p></div>`; return; }
-    if (st.status === 'ended') {
-      box.innerHTML = head + `<div class="card center stack"><h2>挑戰結束</h2><p>你的總分 <b>${st.my_total}</b>${st.my_rank ? `，第 ${st.my_rank} 名` : ''}</p></div>${rankHTML(st.top, '最終排名')}`; return;
-    }
-    const open = st.status === 'open'; const revealed = st.status === 'revealed';
-    const remain = open && st.deadline ? Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000) : 0;
-    const my = st.my_answer?.choice;
-    const total = Object.values(q.dist || {}).reduce((a, b) => a + b, 0) || 1;
-    box.innerHTML = head + `<div class="card stack">
-      ${q.voided ? '<p class="pill later">此題已作廢，不計分</p>' : ''}
-      <h2 style="font-family:var(--sans);font-size:1.2rem">${esc(q.prompt)}</h2>
-      ${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}" style="width:100%;border-radius:10px">` : ''}
-      ${open ? `<div class="timer" aria-hidden="true"><i id="qt" style="width:${(remain / q.seconds) * 100}%"></i></div><p class="small muted" id="qtt">${st.paused ? '⏸ 暫停中' : `剩 ${Math.ceil(remain)} 秒`}・已答 ${st.answered} 人</p>` : ''}
-      <div class="opts">${q.options.map(o => {
-        const cls = [my === o.id ? 'mine' : '', revealed && q.correct === o.id ? 'right' : ''].join(' ');
-        const pct = revealed ? Math.round(((q.dist?.[o.id] || 0) / total) * 100) : null;
-        return `<button data-o="${esc(o.id)}" class="${cls}" ${!st.can_answer || sending ? 'disabled' : ''}><span class="k">${esc(o.id)}</span><span class="grow">${esc(o.text)}</span>${revealed ? `<span class="small">${revealed && q.correct === o.id ? '✓ ' : ''}${q.dist?.[o.id] || 0} 人・${pct}%</span>` : my === o.id ? '<span class="small">已送出</span>' : ''}</button>`;
-      }).join('')}</div>
-      ${st.status === 'closed' ? '<p class="center muted">已截止，等待揭曉…</p>' : ''}
-      ${open && my ? '<p class="center small muted">已送出，等待揭曉</p>' : ''}
-      ${open && !st.can_answer && !my ? '<p class="center small muted">你是中途加入的，從下一題開始作答。</p>' : ''}
-      ${revealed ? `<p class="center">${my ? (st.my_answer.correct ? `🎉 答對了！+${st.my_answer.points}` : '這題沒答對，沒關係！') : '這題沒有作答'}</p>${q.story ? `<div class="note"><div class="body">${esc(q.story)}</div></div>` : ''}` : ''}
-    </div>${revealed ? rankHTML(st.top, '目前排名') : ''}`;
-    $$('[data-o]', box).forEach(b => b.onclick = async () => {
-      if (sending) return; sending = true; draw();
-      try { await rpc('quiz_answer', P({ p_choice: b.dataset.o })); } catch (e) { toast(errMsg(e), 'err'); }
+    const remain = st.deadline ? Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000) : 0;
+    b.innerHTML = head(q) + `<div class="qz-q">${q.voided ? '<span class="pill later">此題作廢</span>' : ''}<h2>${esc(q.prompt)}</h2>
+        ${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
+        <div class="qz-timer"><i id="qzBar" style="width:${(remain / q.seconds) * 100}%"></i><span id="qzSec">${st.paused ? '⏸' : Math.ceil(remain)}</span></div></div>
+      ${st.can_answer ? `<div class="qz-opts n${q.options.length}">${q.options.map((o, i) => `<button data-o="${esc(o.id)}" style="--c:${QCOL[i][0]}"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`
+        : `<div class="qz-card center muted">你是中途加入的，從下一題開始作答。</div>`}
+      <p class="center small muted">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p>`;
+    $$('[data-o]', b).forEach(x => x.onclick = async () => {
+      if (sending) return; sending = true; myChoice = x.dataset.o; navigator.vibrate?.(30); draw();
+      try { await rpc('quiz_answer', P({ p_choice: myChoice })); } catch (e) { myChoice = null; toast(errMsg(e), 'err'); }
       sending = false; load();
     });
   }
-  const rankHTML = (top, title) => top && top.length ? `<h3>${title}</h3><ol class="rank">${top.map(r => `<li><b>${r.rank}</b><span class="grow">${esc(r.nick)}</span><span>${r.total}</span></li>`).join('')}</ol>` : '';
+  function drawReveal(b, q) {
+    myChoice = null;
+    const a = st.my_answer, practice = q.usage === 'practice';
+    const ok = a?.correct, pts = a?.points || 0;
+    const move = st.my_prev_rank && st.my_rank ? st.my_prev_rank - st.my_rank : 0;
+    const ci = q.options.findIndex(o => o.id === q.correct);
+    b.innerHTML = head(q) + `<div class="qz-result ${a ? (ok ? 'ok' : 'no') : 'none'}">
+        <div class="qz-big">${a ? (ok ? '🎉' : '💪') : '⌛'}</div>
+        <h2>${a ? (ok ? '答對了！' : '差一點！') : '這題沒有作答'}</h2>
+        ${ok && !practice ? `<div class="qz-plus">+<span id="qzPts">0</span></div>` : ''}
+        ${practice ? '<p>練習題不計分，正式開始後就要搶快囉！</p>' : `<p class="qz-rank">${st.my_rank ? `目前第 <b>${st.my_rank}</b> 名` : ''}${move > 0 ? ` <span class="up">▲ ${move}</span>` : move < 0 ? ` <span class="down">▼ ${-move}</span>` : ''}</p>`}
+      </div>
+      <div class="qz-card"><div class="small muted">正確答案</div><div class="qz-correct" style="--c:${QCOL[ci]?.[0]}"><span class="qz-shape">${QCOL[ci]?.[1] || ''}</span>${esc(q.options[ci]?.text || '')}</div>
+        ${q.story ? `<p style="margin:.6em 0 0;font-family:var(--serif)">${esc(q.story)}</p>` : ''}</div>
+      ${!practice && st.top?.length ? `<h3>本題後排行榜</h3><ol class="qz-board">${st.top.map(r => `<li class="${r.member_id === me.member_id ? 'me' : ''}"><b>${r.rank}</b><span class="qz-ava xs">${avatarSVG(r.avatar)}</span><span class="grow">${esc(r.nick)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')}</ol>` : ''}`;
+    if (ok && !practice) { countUp($('#qzPts'), 0, pts, 900); confetti({ count: 90 }); navigator.vibrate?.([40, 60, 40]); }
+  }
+  function drawEnd(b) {
+    const r = st.my_rank, medal = r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : '🎓';
+    b.innerHTML = `<div class="qz-card center qz-final"><div class="qz-ava xl bob">${avatarSVG(st.my_avatar)}</div><div class="qz-big">${medal}</div>
+      <h2>${r ? `第 ${r} 名` : '挑戰結束'}</h2><div class="qz-plus"><span id="qzTot">0</span> 分</div><p class="muted">謝謝你一起回到那些年！</p></div>
+      ${st.top?.length ? `<h3>最終排行榜</h3><ol class="qz-board">${st.top.map(x => `<li><b>${x.rank}</b><span class="qz-ava xs">${avatarSVG(x.avatar)}</span><span class="grow">${esc(x.nick)}</span><span>${x.total.toLocaleString()}</span></li>`).join('')}</ol>` : ''}`;
+    countUp($('#qzTot'), 0, st.my_total || 0, 1400);
+    if (r && r <= 3) confetti({ count: 180, duration: 3200 });
+  }
   load();
   const tick = setInterval(() => {
     if (st?.status === 'open' && st.deadline && !st.paused) {
       const q = st.question; const remain = Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000);
-      const bar = $('#qt'); if (bar) bar.style.width = (remain / q.seconds) * 100 + '%';
-      const tt = $('#qtt'); if (tt) tt.textContent = `剩 ${Math.ceil(remain)} 秒・已答 ${st.answered} 人`;
-      if (remain <= 0 && st.can_answer) { st.can_answer = false; draw(); }
+      const bar = $('#qzBar'); if (bar) bar.style.width = (remain / q.seconds) * 100 + '%';
+      const s = $('#qzSec'); if (s) s.textContent = Math.ceil(remain);
+      if (remain <= 0 && st.can_answer) { st.can_answer = false; scene = ''; draw(); }
     }
-  }, 250);
+  }, 200);
   const off = onPulse(t => { if (['quiz', '*', 'tick'].includes(t)) load(); });
   return () => { off(); clearInterval(tick); };
 }
