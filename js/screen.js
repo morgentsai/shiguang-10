@@ -1,6 +1,6 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js';
-import { $, esc, shuffle } from './util.js';
-import { drawCloud10 } from './cloud10.js';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612270736';
+import { $, esc, shuffle } from './util.js?v=202612270736';
+import { drawCloud10 } from './cloud10.js?v=202612270736';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');

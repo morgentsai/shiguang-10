@@ -1,7 +1,7 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js';
-import { renderMeTime } from './metime.js';
-import { drawCloud10 } from './cloud10.js';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612270736';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612270736';
+import { renderMeTime } from './metime.js?v=202612270736';
+import { drawCloud10 } from './cloud10.js?v=202612270736';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null;
