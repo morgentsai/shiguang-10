@@ -1,6 +1,6 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612270736';
-import { $, esc, shuffle } from './util.js?v=202612270736';
-import { drawCloud10 } from './cloud10.js?v=202612270736';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612270749';
+import { $, esc, shuffle } from './util.js?v=202612270749';
+import { drawCloud10 } from './cloud10.js?v=202612270749';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -44,7 +44,7 @@ function slidesView() {
   if (!slideTimer) { show(next(items)); slideTimer = setInterval(() => show(next(items2())), secs); }
   lastSig = sig;
   function items2() { return pick(st.payload || p, st.opts?.slides || 'mix'); }
-  function pick(pp, k) { const w = pp.wall.map(x => x.photo ? { t: 'p', path: x.photo, caption: x.body, q: x.q, id: x.id } : { t: 'w', ...x }); return w.filter(x => k === 'mix' || (k === 'photo' ? x.t === 'p' : x.t === 'w')); }
+  function pick(pp, k) { const w = pp.wall.map(x => x.photo ? { t: 'p', path: x.photo, caption: x.body, q: x.q, id: x.id, nick: x.nick } : { t: 'w', ...x }); return w.filter(x => k === 'mix' || (k === 'photo' ? x.t === 'p' : x.t === 'w')); }
   function next(list) {
     if (!deck.length) { deck = shuffle(list); if (deck.length > 1 && deck[0].t + deck[0].id === F.dataset.cur) deck.push(deck.shift()); }
     return deck.shift();
@@ -53,7 +53,7 @@ function slidesView() {
     if (!it) return;
     F.dataset.cur = it.t + it.id;
     if (it.t === 'p') F.innerHTML = `<div class="s-photo"><img src="${esc(publicUrl(it.path))}" alt="${esc(it.caption || '')}">${it.caption || it.year ? `<div class="s-cap">${it.year ? it.year + '　' : ''}${esc(it.caption)}${it.nick ? `　— ${esc(it.nick)}` : ''}</div>` : ''}</div>`;
-    else F.innerHTML = `<div class="s-pad" style="justify-content:center"><div class="s-note"><div class="q">${esc(it.q)}</div>${esc(it.body)}<div style="font-size:.55em;color:var(--muted);text-align:right;margin-top:1em">— 匿名</div></div></div>`;
+    else F.innerHTML = `<div class="s-pad" style="justify-content:center"><div class="s-note"><div class="q">${esc(it.q)}</div>${esc(it.body)}<div style="font-size:.55em;color:var(--muted);text-align:right;margin-top:1em">— ${esc(it.nick || '匿名')}</div></div></div>`;
   }
 }
 

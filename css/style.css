@@ -119,3 +119,15 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .nphoto{display:block;width:100%;padding:0;border:0;background:none;border-radius:4px;overflow:hidden;margin:-4px 0 8px;min-height:0;cursor:zoom-in}
 .nphoto img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
 .note.has-photo{background:#fff;padding:10px 10px 8px;box-shadow:0 3px 8px rgba(0,0,0,.08)}
+.tabs.big-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs.big-tabs button{font-size:1.05rem;font-weight:700;min-height:48px;background:#fff;color:var(--green);border:2px solid var(--green)}
+.tabs.big-tabs button.on{background:var(--green);color:#fff}
+.tabs.big-tabs button[data-t=write]:not(.on){color:var(--orange);border-color:var(--orange)}
+.qtabs{display:flex;flex-wrap:wrap;gap:6px}
+.qtab{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 12px;min-height:40px;font-size:.92rem;position:relative}
+.qtab .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--paper2);font-size:.75rem;margin-right:6px}
+.qtab.on{background:var(--green);color:#fff;border-color:var(--green)} .qtab.on .n{background:rgba(255,255,255,.25)}
+.qtab .dot{width:8px;height:8px;border-radius:50%;margin-left:6px;display:inline-block}
+.qtab.st-sent .dot{background:var(--ok,#3b7d4f)} .qtab.st-draft .dot,.qtab.st-edited .dot{background:var(--orange)}
+.sendbar{position:sticky;bottom:0;margin-top:14px;background:var(--paper);border-top:1px solid var(--line);padding:10px 0;display:flex;align-items:center;gap:10px;justify-content:space-between;z-index:5}
+.note.is-mine{outline:2px dashed var(--yellow);outline-offset:2px}

@@ -1,7 +1,7 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612270736';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612270736';
-import { renderMeTime } from './metime.js?v=202612270736';
-import { drawCloud10 } from './cloud10.js?v=202612270736';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612270749';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612270749';
+import { renderMeTime } from './metime.js?v=202612270749';
+import { drawCloud10 } from './cloud10.js?v=202612270749';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null;
@@ -118,37 +118,57 @@ const STARTERS = {
 };
 const REACTS = [['same', '❤️', '我也有同感'], ['laugh', '😂', '我還記得'], ['miss', '🥹', '好懷念'], ['there', '🙋', '我也在場']];
 function renderWall() {
-  let qs = [], posts = [], filter = '', sort = 'new', tab = 'wall', editing = null, seed = Math.random();
-  let qi = 0, sent = 0, consent = null, photo = null, draftText = '';
+  let qs = [], posts = [], mine = [], filter = '', sort = 'new', tab = 'wall', seed = Math.random();
+  let cur = null, drafts = {}, opts = null, busy = false;
   const ro = secStatus('wall') === 'view';
+  const dkey = 'shiguang-wall-drafts:' + EVENT;
+  try { const d = JSON.parse(localStorage.getItem(dkey) || '{}'); Object.entries(d).forEach(([k, v]) => { drafts[k] = { body: v }; }); } catch {}
+  const saveLocal = () => { const o = {}; Object.entries(drafts).forEach(([k, v]) => { if (v.body && !v.post) o[k] = v.body; }); localStorage.setItem(dkey, JSON.stringify(o)); };
   view.innerHTML = `<h1>那些年，我們的故事</h1>
-   <p class="small muted">其他人看不到你的名字，但故事本身仍可能被熟人認出。</p>
-   <div class="tabs"><button data-t="wall" class="on">便條牆</button>${ro ? '' : '<button data-t="write">放照片・寫回憶</button>'}</div><div id="wbody"></div>`;
-  $$('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; editing = null; $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+   <p class="small muted">投稿時可以選匿名或署名。匿名時大家看不到你的名字，但故事本身仍可能被熟人認出。</p>
+   <div class="tabs big-tabs"><button data-t="wall" class="on">故事牆</button>${ro ? '' : '<button data-t="write">＋投稿故事</button>'}</div><div id="wbody"></div>`;
+  const setTab = t => { tab = t; $$('.tabs.big-tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); draw(); };
+  $$('.tabs.big-tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
   async function load() {
-    try { [qs, posts] = await Promise.all([rpc('wall_questions_list', { p_code: EVENT }), rpc('wall_list', P())]); draw(); }
-    catch (e) { toast(errMsg(e), 'err'); }
+    try {
+      [qs, posts, mine] = await Promise.all([rpc('wall_questions_list', { p_code: EVENT }), rpc('wall_list', P()), rpc('wall_mine', P())]);
+      syncMine(); draw();
+    } catch (e) { toast(errMsg(e), 'err'); }
+  }
+  // 每題對應自己最新的一則；未修改的草稿跟著伺服器內容走
+  function syncMine() {
+    const byQ = {};
+    mine.forEach(p => { if (!byQ[p.question_id]) byQ[p.question_id] = p; });
+    if (!opts) { const p = mine[0]; opts = p ? { nick: !!p.show_nick, screen: !!p.allow_screen, book: !!p.allow_book } : { nick: false, screen: true, book: true }; }
+    qs.forEach(q => {
+      const p = byQ[q.id], d = drafts[q.id];
+      if (p) { if (d && d.post && d.post.id === p.id && dirty(q.id)) d.post = p; else drafts[q.id] = { body: p.body, post: p }; }
+      else if (d && d.post) delete drafts[q.id];
+    });
   }
   function qTitle(id) { return qs.find(q => q.id === id)?.title || ''; }
   function draw() {
     const box = $('#wbody'); if (!box) return;
-    if (tab === 'write') return drawWrite(box);
-    let list = posts.filter(p => !filter || (filter === '__photo' ? !!p.thumb : p.question_id === filter));
+    if (tab === 'write') return drawCompose(box);
+    let list = posts.filter(p => !filter || (filter === '__photo' ? !!p.thumb : filter === '__mine' ? p.mine : p.question_id === filter));
     if (sort === 'random') list = list.map(p => [p, Math.sin(seed * 9999 + p.id.charCodeAt(0) * 31 + p.id.charCodeAt(5))]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     if (sort === 'top') list = [...list].sort((a, b) => sum(b.counts) - sum(a.counts));
     box.innerHTML = `<div class="row" style="margin-bottom:12px">
-      <select id="wf" class="grow" aria-label="依題目篩選"><option value="">全部</option><option value="__photo" ${filter === '__photo' ? 'selected' : ''}>只看有照片的</option>${qs.map(q => `<option value="${q.id}" ${filter === q.id ? 'selected' : ''}>${esc(q.title)}</option>`).join('')}</select>
+      <select id="wf" class="grow" aria-label="篩選"><option value="">全部</option><option value="__photo">只看有照片的</option><option value="__mine">只看我投稿的</option>${qs.map(q => `<option value="${q.id}">${esc(q.title)}</option>`).join('')}</select>
       <select id="ws" style="width:auto" aria-label="排序"><option value="new">最新</option><option value="random">隨機</option><option value="top">最多共鳴</option></select></div>
-      ${list.length ? `<div class="notes">${list.map(noteHTML).join('')}</div>` : `<div class="card center muted">牆上還沒有回憶。${ro ? '' : '要不要放一張照片、寫下第一段？'}</div>`}`;
-    $('#ws').value = sort;
+      ${list.length ? `<div class="notes">${list.map(noteHTML).join('')}</div>` : `<div class="card center muted">${filter === '__mine' ? '你還沒有投稿。' : '牆上還沒有故事。'}${ro ? '' : '<br><button class="warm" id="goWrite" style="margin-top:10px">＋投稿故事</button>'}</div>`}`;
+    $('#wf').value = filter; $('#ws').value = sort;
     $('#wf').onchange = e => { filter = e.target.value; draw(); };
     $('#ws').onchange = e => { sort = e.target.value; seed = Math.random(); draw(); };
+    $('#goWrite') && ($('#goWrite').onclick = () => setTab('write'));
     $$('.reacts button', box).forEach(b => b.onclick = () => react(b.dataset.id, b.dataset.k));
     $$('.nphoto', box).forEach(b => b.onclick = () => openPhoto(b.dataset.full, b.querySelector('img').alt));
+    $$('[data-edit]', box).forEach(b => b.onclick = () => { cur = b.dataset.edit; setTab('write'); });
   }
   const sum = c => Object.values(c || {}).reduce((a, b) => a + b, 0);
   function noteHTML(p) {
-    return `<article class="note ${p.thumb ? 'has-photo' : ''}">${p.thumb ? `<button class="nphoto" data-full="${esc(publicUrl(p.photo))}" aria-label="放大照片"><img loading="lazy" src="${esc(publicUrl(p.thumb))}" alt="${esc(p.body || '回憶照片')}"></button>` : ''}<div class="q">${p.pinned ? '📌 ' : ''}${esc(qTitle(p.question_id))}</div>${p.body ? `<div class="body">${esc(p.body)}</div>` : ''}
+    return `<article class="note ${p.thumb ? 'has-photo' : ''} ${p.mine ? 'is-mine' : ''}">${p.thumb ? `<button class="nphoto" data-full="${esc(publicUrl(p.photo))}" aria-label="放大照片"><img loading="lazy" src="${esc(publicUrl(p.thumb))}" alt="${esc(p.body || '回憶照片')}"></button>` : ''}<div class="q">${p.pinned ? '📌 ' : ''}${esc(qTitle(p.question_id))}</div>${p.body ? `<div class="body">${esc(p.body)}</div>` : ''}
+      <div class="row small muted" style="justify-content:space-between;margin:2px 0 6px"><span>— ${p.nick ? esc(p.nick) : '匿名'}</span>${p.mine && !ro ? `<button class="small ghost" data-edit="${p.question_id}">我的・編輯</button>` : ''}</div>
       <div class="reacts">${REACTS.map(([k, e, t]) => `<button data-id="${p.id}" data-k="${k}" class="${p.mine_reaction === k ? 'on' : ''}" aria-pressed="${p.mine_reaction === k}" title="${t}">${e} ${p.counts?.[k] || 0}</button>`).join('')}</div></article>`;
   }
   async function react(id, k) {
@@ -156,92 +176,113 @@ function renderWall() {
     try { const r = await rpc('wall_react', P({ p_post: id, p_kind: p.mine_reaction === k ? null : k })); Object.assign(p, r); draw(); }
     catch (e) { toast(errMsg(e), 'err'); }
   }
-  function drawWrite(box) { if (editing) return drawEdit(box); drawQuick(box); }
-  /* 快速填寫：一次一題、點選開頭句、一鍵送出或跳過 */
-  function drawQuick(box) {
-    const act = qs.filter(q => q.active);
-    if (!act.length) { box.innerHTML = `<div class="card center muted">目前沒有開放的題目。</div>`; return; }
-    if (consent === null) {
-      box.innerHTML = `<div class="card stack center">
-        <h3 style="margin:0">放張照片或寫一句話，大約 1 分鐘</h3>
-        <p class="small muted">共 ${act.length} 題，每題可以附一張照片，或點一句開頭再補幾個字，不想寫就按跳過。<br>送出就會匿名出現在牆上，請不要指名他人或寫入敏感細節，照片也請確認入鏡的人不介意。</p>
-        <p class="small" style="margin:4px 0 0">先選一次：你的回憶可以怎麼用？（之後每一則都能在「我的拾光」修改或撤回）</p>
-        <button id="cAll" class="warm">可以匿名投影，也可以收進紀念冊</button>
-        <button id="cWall" class="ghost">只放在留言牆就好</button></div>`;
-      $('#cAll').onclick = () => { consent = { s: true, b: true }; drawQuick(box); };
-      $('#cWall').onclick = () => { consent = { s: false, b: false }; drawQuick(box); };
-      return;
+
+  /* ---------- 投稿：六題分頁、選填、一次送出，送出後本人可再改 ---------- */
+  const act = () => qs.filter(q => q.active || drafts[q.id]?.post);
+  const filled = d => !!(d && ((d.body || '').trim() || d.photo || (d.post?.photo && !d.removePhoto)));
+  const optsChanged = p => p && (!!p.show_nick !== opts.nick || !!p.allow_screen !== opts.screen || !!p.allow_book !== opts.book);
+  function dirty(qid) {
+    const d = drafts[qid]; if (!d) return false;
+    if (!d.post) return filled(d);
+    return (d.body || '').trim() !== (d.post.body || '').trim() || !!d.photo || !!d.removePhoto || optsChanged(d.post);
+  }
+  function state(qid) {
+    const d = drafts[qid];
+    if (d?.post) return dirty(qid) ? 'edited' : 'sent';
+    return filled(d) ? 'draft' : 'empty';
+  }
+  const STATE = { sent: '已送出', edited: '已修改，未送出', draft: '已填，未送出', empty: '' };
+  function drawCompose(box) {
+    const list = act();
+    if (!list.length) { box.innerHTML = `<div class="card center muted">目前沒有開放的題目。</div>`; return; }
+    if (!cur || !list.some(q => q.id === cur)) cur = list[0].id;
+    const i = list.findIndex(q => q.id === cur), q = list[i], d = drafts[q.id] || (drafts[q.id] = { body: '' });
+    const starters = STARTERS[q.title] || [];
+    const pending = list.filter(x => dirty(x.id)).length;
+    const showPhoto = d.photo ? d.photo.thumbUrl : (d.post?.thumb && !d.removePhoto ? publicUrl(d.post.thumb) : null);
+    box.innerHTML = `
+      <div class="card stack">
+        <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px"><b class="small">署名方式</b><div class="seg" role="group" aria-label="署名方式" style="margin-top:6px">
+          <button type="button" data-nick="0" class="${opts.nick ? '' : 'on'}" aria-pressed="${!opts.nick}">匿名</button>
+          <button type="button" data-nick="1" class="${opts.nick ? 'on' : ''}" aria-pressed="${opts.nick}">署名：${esc(me.nickname || '我')}</button></div></div>
+        <label class="check"><input type="checkbox" id="o1" ${opts.screen ? 'checked' : ''}> 可以在現場大螢幕播放</label>
+        <label class="check"><input type="checkbox" id="o2" ${opts.book ? 'checked' : ''}> 可以收錄到會後紀念冊</label>
+      </div>
+      <p class="small muted" style="margin:14px 0 6px">每一題都是選填，挑想寫的就好。點上面的題目可以隨時切換、回來修改。</p>
+      <div class="qtabs" role="tablist" aria-label="題目">${list.map((x, k) => { const s = state(x.id); return `<button role="tab" aria-selected="${x.id === cur}" data-q="${x.id}" class="qtab ${x.id === cur ? 'on' : ''} st-${s}"><span class="n">${k + 1}</span>${esc(x.title)}${s !== 'empty' ? `<span class="dot" aria-label="${STATE[s]}"></span>` : ''}</button>`; }).join('')}</div>
+      <form class="card stack" id="qform" style="margin-top:10px">
+        <div class="row small"><span class="grow muted">第 ${i + 1} / ${list.length} 題</span>${state(q.id) !== 'empty' ? `<span class="pill ${state(q.id) === 'sent' ? 'approved' : 'pending'}">${STATE[state(q.id)]}</span>` : ''}</div>
+        <div><div class="note-q">${esc(q.title)}</div><h3 style="margin:4px 0 0">${esc(q.prompt)}</h3></div>
+        ${starters.length ? `<div class="chips" role="group" aria-label="點一句當開頭">${starters.map(t => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>` : ''}
+        <div class="row"><label class="btn ghost small" for="qf">📷 ${showPhoto ? '換一張照片' : '加一張照片'}</label><input type="file" id="qf" accept="image/*" class="hidden">
+          ${showPhoto ? `<img src="${esc(showPhoto)}" alt="已選的照片" class="qthumb"><button type="button" class="small ghost" id="qfrm" aria-label="移除照片">✕</button>` : `<span class="small muted">${q.min_len ? '照片選填' : '這題放照片就好，也可以補一句'}</span>`}</div>
+        <textarea id="qt" maxlength="${q.max_len || 300}" aria-label="你的故事" placeholder="${showPhoto ? '說說這張照片（選填）' : '一句話也可以'}" style="min-height:110px"></textarea>
+        <div class="row"><button type="button" class="ghost small" id="prev" ${i === 0 ? 'disabled' : ''}>← 上一題</button><span class="grow"></span>
+          <button type="button" class="ghost small" id="next">${i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題 →' : '略過這題 →')}</button></div>
+        ${d.post ? `<div class="row small"><span class="muted grow">已送出的故事可以隨時修改，只有你自己能改。</span><button type="button" class="small ghost" id="wd">撤回這則</button></div>` : ''}
+      </form>
+      <div class="sendbar"><span class="small">${pending ? `有 <b>${pending}</b> 則還沒送出` : (list.some(x => drafts[x.id]?.post) ? '全部都送出了 ✓' : '寫好任何一題就能送出')}</span>
+        <button class="warm" id="sendAll" ${pending && !busy ? '' : 'disabled'}>${busy ? '送出中…' : `送出${pending ? ` ${pending} 則` : ''}`}</button></div>`;
+    const t = $('#qt'); t.value = d.body || '';
+    const refresh = () => drawCompose(box);
+    t.oninput = () => { d.body = t.value; saveLocal(); updBar(); };
+    function updBar() {
+      const n = list.filter(x => dirty(x.id)).length;
+      $('.sendbar span').innerHTML = n ? `有 <b>${n}</b> 則還沒送出` : (list.some(x => drafts[x.id]?.post) ? '全部都送出了 ✓' : '寫好任何一題就能送出');
+      const b = $('#sendAll'); b.disabled = !n || busy; b.textContent = busy ? '送出中…' : `送出${n ? ` ${n} 則` : ''}`;
+      const tab = $(`.qtab[data-q="${q.id}"]`); if (tab) { const s = state(q.id); tab.className = `qtab on st-${s}`; tab.querySelector('.dot')?.remove(); if (s !== 'empty') tab.insertAdjacentHTML('beforeend', `<span class="dot" aria-label="${STATE[s]}"></span>`); }
+      $('#next').textContent = i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題 →' : '略過這題 →');
     }
-    if (qi >= act.length) {
-      box.innerHTML = `<div class="card stack center"><div style="font-size:2rem" aria-hidden="true">🎉</div>
-        <h3 style="margin:0">${sent ? `謝謝你留下 ${sent} 段回憶` : '沒關係，想到再來寫'}</h3>
-        ${sent ? '<p class="small muted">已經貼上便條牆了，去看看大家寫了什麼吧。</p>' : ''}
-        <div class="row"><button class="ghost grow" id="again">再寫一輪</button><button class="grow" id="toWall">去看便條牆</button></div></div>`;
-      $('#again').onclick = () => { qi = 0; drawQuick(box); };
-      $('#toWall').onclick = () => { tab = 'wall'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'wall')); load(); };
-      return;
+    $$('[data-nick]', box).forEach(b => b.onclick = () => { opts.nick = b.dataset.nick === '1'; refresh(); });
+    $('#o1').onchange = e => { opts.screen = e.target.checked; updBar(); };
+    $('#o2').onchange = e => { opts.book = e.target.checked; updBar(); };
+    $$('.qtab', box).forEach(b => b.onclick = () => { cur = b.dataset.q; refresh(); });
+    $('#prev').onclick = () => { cur = list[Math.max(0, i - 1)].id; refresh(); };
+    $('#next').onclick = () => { cur = list[(i + 1) % list.length].id; refresh(); };
+    $$('.chip', box).forEach(c => c.onclick = () => { const v = t.value.trim(); t.value = (v && !starters.includes(v)) ? v + c.textContent : c.textContent; d.body = t.value; saveLocal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); updBar(); });
+    $('#qf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { d.photo = await prepImage(f); d.removePhoto = false; refresh(); } catch { toast('這張無法讀取，請改用 JPEG 再試一次', 'err'); } };
+    $('#qfrm') && ($('#qfrm').onclick = () => { if (d.photo) d.photo = null; else d.removePhoto = true; refresh(); });
+    $('#qform').onsubmit = e => e.preventDefault();
+    $('#wd') && ($('#wd').onclick = async () => {
+      if (!confirm('撤回後這則故事會從牆上消失，確定嗎？')) return;
+      try { await rpc('wall_withdraw', P({ p_post: d.post.id })); delete drafts[q.id]; toast('已撤回'); await load(); } catch (err) { toast(errMsg(err), 'err'); }
+    });
+    $('#sendAll').onclick = sendAll;
+  }
+  async function sendAll() {
+    const list = act().filter(x => dirty(x.id));
+    for (const q of list) {
+      const d = drafts[q.id], starters = STARTERS[q.title] || [];
+      let v = (d.body || '').trim(); if (starters.includes(v)) v = '';
+      const hasPhoto = d.photo || (d.post?.photo && !d.removePhoto);
+      if (!v && !hasPhoto) { cur = q.id; draw(); return toast(`「${q.title}」再補幾個字，或先清空它`, 'err'); }
     }
-    const q = act[qi], starters = STARTERS[q.title] || [];
-    box.innerHTML = `<form class="card stack" id="qform">
-      <div class="row small muted"><span class="grow">第 ${qi + 1} / ${act.length} 題</span><span aria-hidden="true">${'●'.repeat(qi + 1)}${'○'.repeat(act.length - qi - 1)}</span></div>
-      <div><div class="note-q">${esc(q.title)}</div><h3 style="margin:4px 0 0">${esc(q.prompt)}</h3></div>
-      ${starters.length ? `<div class="chips" role="group" aria-label="點一句當開頭">${starters.map(t => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>` : ''}
-      <div class="row"><label class="btn ghost small" for="qf">📷 ${photo ? '換一張照片' : '加一張照片'}</label><input type="file" id="qf" accept="image/*" class="hidden">
-        ${photo ? `<img src="${photo.thumbUrl}" alt="已選的照片" class="qthumb"><button type="button" class="small ghost" id="qfrm" aria-label="移除照片">✕</button>` : `<span class="small muted">${q.min_len ? '選填' : '這題放照片就好，也可以補一句'}</span>`}</div>
-      <textarea id="qt" maxlength="${q.max_len || 300}" aria-label="你的回憶" placeholder="${photo ? '說說這張照片（選填）' : '一句話也可以'}" style="min-height:96px"></textarea>
-      <div class="row"><button type="button" class="ghost" id="skip">跳過</button><button type="submit" class="grow warm" id="send">送出，下一題 →</button></div>
-    </form>`;
-    const t = $('#qt'); t.value = draftText; t.oninput = null;
-    const upd = () => { draftText = t.value; const v = t.value.trim(); $('#send').disabled = !photo && (!v || starters.includes(v)); };
-    $('#qf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await prepImage(f); drawQuick(box); } catch { toast('這張無法讀取，請改用 JPEG 再試一次', 'err'); } };
-    $('#qfrm') && ($('#qfrm').onclick = () => { photo = null; drawQuick(box); });
-    t.oninput = upd; upd();
-    $$('.chip', box).forEach(c => c.onclick = () => { const v = t.value.trim(); t.value = (v && !starters.includes(v)) ? v + c.textContent : c.textContent; t.focus(); t.setSelectionRange(t.value.length, t.value.length); upd(); });
-    $('#skip').onclick = () => { qi++; photo = null; draftText = ''; drawQuick(box); };
-    $('#qform').onsubmit = async e => {
-      e.preventDefault(); const b = $('#send'); let v = t.value.trim(); if (starters.includes(v)) v = photo ? '' : v;
-      if (!v && !photo) return toast('再補幾個字吧', 'err'); b.disabled = true; b.textContent = photo ? '上傳照片中…' : '送出中…';
-      try {
-        let ph = null;
-        if (photo) {
+    busy = true; draw();
+    let ok = 0;
+    try {
+      for (const q of list) {
+        const d = drafts[q.id], starters = STARTERS[q.title] || [];
+        let v = (d.body || '').trim(); if (starters.includes(v)) v = '';
+        let ph = d.removePhoto ? { remove: true } : null;
+        if (d.photo) {
           const base = `${me.event_id}/${me.member_id}/${uid()}`;
-          const o1 = await sb.storage.from(BUCKET).upload(base + '.jpg', photo.big, { contentType: 'image/jpeg', upsert: false }); if (o1.error) throw o1.error;
-          const o2 = await sb.storage.from(BUCKET).upload(base + '_t.jpg', photo.small, { contentType: 'image/jpeg', upsert: false }); if (o2.error) throw o2.error;
-          ph = { path: base + '.jpg', thumb: base + '_t.jpg', w: photo.w, h: photo.h };
+          const o1 = await sb.storage.from(BUCKET).upload(base + '.jpg', d.photo.big, { contentType: 'image/jpeg', upsert: false }); if (o1.error) throw o1.error;
+          const o2 = await sb.storage.from(BUCKET).upload(base + '_t.jpg', d.photo.small, { contentType: 'image/jpeg', upsert: false }); if (o2.error) throw o2.error;
+          ph = { path: base + '.jpg', thumb: base + '_t.jpg', w: d.photo.w, h: d.photo.h };
         }
-        await rpc('wall_submit', P({ p_question: q.id, p_body: v, p_screen: consent.s, p_book: consent.b, p_post: null, p_photo: ph }));
-        sent++; qi++; photo = null; draftText = ''; toast('收到了！'); drawQuick(box);
+        await rpc('wall_submit', P({ p_question: q.id, p_body: v, p_screen: opts.screen, p_book: opts.book, p_post: d.post?.id || null, p_photo: ph, p_nick: opts.nick }));
+        d.photo = null; d.removePhoto = false; d.post = { id: '_pending' }; ok++;
       }
-      catch (err) { toast(errMsg(err), 'err'); b.disabled = false; }
-    };
+      toast(`已送出 ${ok} 則，故事牆上看得到了`);
+    } catch (err) { toast(errMsg(err), 'err'); }
+    finally {
+      busy = false;
+      Object.keys(drafts).forEach(k => { if (drafts[k].post?.id === '_pending') delete drafts[k]; });
+      saveLocal(); await load();
+    }
   }
-  function drawEdit(box) {
-    const act = qs.filter(q => q.active || (editing && editing.question_id === q.id));
-    const cur = editing || { question_id: act[0]?.id, body: '', allow_screen: false, allow_book: false };
-    box.innerHTML = `<form class="card stack" id="wform">
-      <p class="small muted">自由選題，建議 2–3 題，只留一句也可以。請不要指名他人或寫入敏感細節。</p>
-      <label for="wq">選一個題目</label><select id="wq">${act.map(q => `<option value="${q.id}" ${q.id === cur.question_id ? 'selected' : ''}>${esc(q.title)}：${esc(q.prompt)}</option>`).join('')}</select>
-      <label for="wt">你的回憶</label><textarea id="wt" maxlength="300">${esc(cur.body)}</textarea><div class="small muted right" id="wc"></div>
-      <label class="check"><input type="checkbox" id="w1" ${cur.allow_screen ? 'checked' : ''}> 願意在現場大螢幕匿名投影</label>
-      <label class="check"><input type="checkbox" id="w2" ${cur.allow_book ? 'checked' : ''}> 願意匿名收錄到會後電子紀念冊</label>
-      <div class="note hidden" id="wprev"></div>
-      <div class="row"><button type="button" class="ghost" id="wpv">預覽便條</button><button type="submit" class="grow">${editing ? '送出修改' : '送出'}</button></div>
-      <p class="small muted">送出後會直接匿名出現在牆上。你可以在「我的拾光」修改或撤回。</p>
-    </form>`;
-    const q = () => qs.find(x => x.id === $('#wq').value);
-    const cnt = () => { $('#wc').textContent = `${$('#wt').value.trim().length} / ${q()?.max_len || 300}`; };
-    $('#wt').oninput = cnt; $('#wq').onchange = cnt; cnt();
-    $('#wpv').onclick = () => { const p = $('#wprev'); p.classList.remove('hidden'); p.innerHTML = `<div class="q">${esc(q()?.title)}</div><div class="body">${esc($('#wt').value.trim() || '（還沒有內容）')}</div><div class="small muted">— 匿名</div>`; };
-    $('#wform').onsubmit = async e => {
-      e.preventDefault(); const b = e.submitter; b.disabled = true;
-      try {
-        await rpc('wall_submit', P({ p_question: $('#wq').value, p_body: $('#wt').value, p_screen: $('#w1').checked, p_book: $('#w2').checked, p_post: editing?.id || null }));
-        toast('已貼上便條牆'); editing = null; $('#wt').value = ''; tab = 'wall'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'wall')); draw();
-      } catch (err) { toast(errMsg(err), 'err'); } finally { b.disabled = false; }
-    };
-  }
-  const editId = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
-  load().then(async () => { if (editId) { const mine = await rpc('wall_mine', P()); editing = mine.find(x => x.id === editId) || null; if (editing) { tab = 'write'; $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'write')); draw(); } } });
+  const editQ = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
+  load().then(() => { if (editQ) { const p = mine.find(x => x.id === editQ); if (p) { cur = p.question_id; setTab('write'); } } });
   return onPulse(t => { if (['wall', '*', 'tick'].includes(t) && tab === 'wall') load(); });
 }
 
