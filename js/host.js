@@ -9,9 +9,9 @@ const H = extra => ({ p_code: EVENT, p_key: key, ...extra });
 const base = location.href.replace(/host\.html.*$/, '');
 const playerUrl = () => base + (EVENT === 'shiguang' ? '' : '?e=' + EVENT);
 const screenUrl = () => base + 'screen.html?' + (EVENT === 'shiguang' ? '' : 'e=' + EVENT + '&') + 'k=' + ev.screen_key;
-const SEC = [['wall', '那些年，我們的故事'], ['album', '被定格的青春'], ['bingo', '回憶賓果'], ['quiz', '拾光回憶大挑戰'], ['metime', '來自十年前的我'], ['cloud', '我們的十年']];
-const MODES = [['title', '歡迎／標題'], ['slides', '照片留言輪播'], ['bingo', '回憶賓果'], ['quiz', '回憶大挑戰'], ['metime', '安靜書寫'], ['cloud', '文字雲進度'], ['photo_call', '文字雲揭曉＋合照'], ['farewell', '散場']];
-const TABS = [['ov', '總覽與投影'], ['review', '審核'], ['bingo', '回憶賓果'], ['quiz', '回憶大挑戰'], ['cloud', '數字 10'], ['members', '成員'], ['settings', '活動設定']];
+const SEC = [['wall', '那些年，我們的故事'], ['album', '被定格的青春'], ['quiz', '拾光回憶大挑戰'], ['metime', '來自十年前的我'], ['cloud', '我們的十年']];
+const MODES = [['title', '歡迎／標題'], ['slides', '照片留言輪播'], ['quiz', '回憶大挑戰'], ['metime', '安靜書寫'], ['cloud', '文字雲進度'], ['photo_call', '文字雲揭曉＋合照'], ['farewell', '散場']];
+const TABS = [['ov', '總覽與投影'], ['review', '審核'], ['quiz', '回憶大挑戰'], ['cloud', '數字 10'], ['members', '成員'], ['settings', '活動設定']];
 const DEFAULT_TOPICS = `第一次出隊\n熬夜開會\n慶功宴\n吃宵夜\t當時最常去哪裡吃？\n練舞\n感動到哭\n畢業典禮\n通識旅行\n隊輔\n夜教\n活動背心\t你還記得背心的顏色嗎？\n社辦\n大合照\n迎新活動\n團康遊戲\n搬器材\n第一次見面\n當年的綽號\n趕工做道具\n場地布置\n活動主題曲\n臨時改流程\n集合遲到\n深夜談心\n難忘的便當\n一起淋雨\n活動彩排\n經典口頭禪\n意外的小插曲\n最後一次活動\n營火晚會\n熬夜趕報告\n最難忘的老師\n生日驚喜\n一起迷路\n第一次上台`;
 
 function qrImg(text, cell = 5) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createImgTag(cell, 8); } catch { return ''; } }

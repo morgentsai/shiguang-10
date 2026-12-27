@@ -9,7 +9,6 @@ let ev = null, me = getSession(), cleanup = null;
 export const SECTIONS = [
   { key: 'wall', icon: '📝', title: '那些年，我們的故事', desc: '讀匿名留言、寫回憶、按表情' },
   { key: 'album', icon: '📷', title: '被定格的青春', desc: '上傳照片、看相簿、收藏' },
-  { key: 'bingo', icon: '🎯', title: '回憶賓果', desc: '自排 4×4 卡片，輪流選詞分享' },
   { key: 'quiz', icon: '⏱️', title: '拾光回憶大挑戰', desc: '限時搶答，公布答案後一起回顧' },
   { key: 'metime', icon: '✉️', title: '來自十年前的我', desc: 'Me Time：寫給今天的自己' },
   { key: 'cloud', icon: '🔟', title: '我們的十年', desc: '用一個詞說出通識的意義' },
@@ -40,7 +39,7 @@ function route() {
   $('#mylink').classList.toggle('hidden', !me);
   window.scrollTo(0, 0);
   if (!me && name !== 'metime') return renderJoin();
-  const r = { '': renderHome, wall: renderWall, album: renderAlbum, bingo: renderBingo, quiz: renderQuiz, metime: renderMe, cloud: renderCloud, my: renderMy }[name] || renderHome;
+  const r = { '': renderHome, wall: renderWall, album: renderAlbum, quiz: renderQuiz, metime: renderMe, cloud: renderCloud, my: renderMy }[name] || renderHome;
   const sec = SECTIONS.find(s => s.key === name);
   if (sec && secStatus(name) === 'later') {
     view.innerHTML = `<div class="card center stack"><div style="font-size:2.4rem">${sec.icon}</div><h2>${esc(sec.title)}</h2><p class="muted">這一區稍後開放，主持人開放後會自動出現。</p><a class="btn ghost" href="#/">回首頁</a></div>`;
@@ -63,7 +62,7 @@ function renderJoin() {
     <h2>加入拾光</h2>
     <p class="small muted">免安裝、免登入。名字只輸入一次，切換各區不用重登。</p>
     ${ev.needs_entry ? '<label for="ec">入場碼</label><input id="ec" autocomplete="off" required placeholder="工作人員提供的入場碼">' : ''}
-    <label for="nk">你的名字（大家認得出你就好，會顯示在賓果與排行）</label><input id="nk" maxlength="12" required>
+    <label for="nk">你的名字（大家認得出你就好，會顯示在排行榜上）</label><input id="nk" maxlength="12" required>
     <button type="submit" style="width:100%">進入拾光</button>
     <details class="small"><summary>換手機了？我有恢復碼</summary>
       <div class="row" style="margin-top:8px"><input id="rc" placeholder="6 碼恢復碼" class="grow" autocomplete="off"><button type="button" class="ghost small" id="rcb">恢復身分</button></div>
@@ -85,7 +84,7 @@ function renderJoin() {
 
 /* ---------- 首頁 ---------- */
 function recommended() {
-  const map = { bingo: 'bingo', quiz: 'quiz', slides: 'album', metime: 'metime', cloud: 'cloud', photo_call: 'cloud' };
+  const map = { quiz: 'quiz', slides: 'album', metime: 'metime', cloud: 'cloud', photo_call: 'cloud' };
   let k = map[ev.screen_mode];
   if (!k || secStatus(k) === 'later') k = SECTIONS.map(s => s.key).find(x => secStatus(x) === 'open');
   return SECTIONS.find(s => s.key === k);
@@ -608,7 +607,6 @@ function renderMy() {
       <div class="card stack" style="margin-top:12px"><h2>我的照片</h2>${d.photos.length ? `<div class="polaroids">${d.photos.map(p => `<div class="pol"><img src="${esc(publicUrl(p.thumb))}" alt=""><div class="cap"><span class="pill ${p.status}">${ST[p.status] || p.status}</span> ${esc(p.caption)}</div><button class="small ghost" data-pd="${p.id}">撤下</button></div>`).join('')}</div>` : '<p class="muted small">還沒有上傳照片。</p>'}</div>
       <div class="card" style="margin-top:12px"><h2>我的詞</h2><p>${d.word ? esc(d.word) : '<span class="muted">還沒留下</span>'}</p></div>
       <div class="card" style="margin-top:12px"><h2>遊戲紀錄</h2>
-        <p>回憶賓果：${b ? (b.locked ? `${b.lines} 條線${b.awards ? ['fast', 'master', 'king'].map((k, i) => b.awards[k] ? `・🏅${esc(b.award_names[i])}` : '').join('') : ''}` : '未鎖卡') : '尚未開場'}</p>
         <p>拾光回憶大挑戰：${q ? `${q.total} 分${q.rank ? `・第 ${q.rank} 名` : ''}` : '尚未開場'}</p></div>
       <div class="card" style="margin-top:12px"><h2>私人收藏</h2><p class="small">已收藏 ${getFav().size} 張照片（只存在這支手機）。<a href="#/album">去相簿看</a></p></div>
       <p class="small muted" style="margin-top:16px">其他人無法從這裡查出匿名作者。Me Time 的信只在你的手機，不在這裡。</p>
