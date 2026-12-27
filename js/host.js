@@ -9,9 +9,9 @@ const H = extra => ({ p_code: EVENT, p_key: key, ...extra });
 const base = location.href.replace(/host\.html.*$/, '');
 const playerUrl = () => base + (EVENT === 'shiguang' ? '' : '?e=' + EVENT);
 const screenUrl = () => base + 'screen.html?' + (EVENT === 'shiguang' ? '' : 'e=' + EVENT + '&') + 'k=' + ev.screen_key;
-const SEC = [['wall', '那些年，我們的故事'], ['album', '被定格的青春'], ['quiz', '拾光回憶大挑戰'], ['metime', '來自十年前的我'], ['cloud', '我們的十年']];
+const SEC = [['wall', '那些年，我們的故事'], ['quiz', '拾光回憶大挑戰'], ['metime', '來自十年前的我'], ['cloud', '我們的十年']];
 const MODES = [['title', '歡迎／標題'], ['slides', '照片留言輪播'], ['quiz', '回憶大挑戰'], ['metime', '安靜書寫'], ['cloud', '文字雲進度'], ['photo_call', '文字雲揭曉＋合照'], ['farewell', '散場']];
-const TABS = [['ov', '總覽與投影'], ['review', '審核'], ['quiz', '回憶大挑戰'], ['cloud', '數字 10'], ['members', '成員'], ['settings', '活動設定']];
+const TABS = [['ov', '總覽與投影'], ['review', '照片與留言'], ['quiz', '回憶大挑戰'], ['cloud', '數字 10'], ['members', '成員'], ['settings', '活動設定']];
 const DEFAULT_TOPICS = `第一次出隊\n熬夜開會\n慶功宴\n吃宵夜\t當時最常去哪裡吃？\n練舞\n感動到哭\n畢業典禮\n通識旅行\n隊輔\n夜教\n活動背心\t你還記得背心的顏色嗎？\n社辦\n大合照\n迎新活動\n團康遊戲\n搬器材\n第一次見面\n當年的綽號\n趕工做道具\n場地布置\n活動主題曲\n臨時改流程\n集合遲到\n深夜談心\n難忘的便當\n一起淋雨\n活動彩排\n經典口頭禪\n意外的小插曲\n最後一次活動\n營火晚會\n熬夜趕報告\n最難忘的老師\n生日驚喜\n一起迷路\n第一次上台`;
 
 function qrImg(text, cell = 5) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createImgTag(cell, 8); } catch { return ''; } }
@@ -46,14 +46,13 @@ function tOverview() {
     $('#tb').innerHTML = `<div class="grid2">
       <div class="card stack"><h2>大螢幕現在顯示</h2>
         <div class="modes">${MODES.map(([k, t]) => `<button data-m="${k}" class="${ev.screen_mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-        <div class="row"><span class="small">輪播內容</span><div class="seg">${[['mix', '交錯'], ['photo', '只放照片'], ['wall', '只放留言']].map(([k, t]) => `<button data-so="${k}" class="${(ev.screen_opts?.slides || 'mix') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="row"><span class="small">輪播內容</span><div class="seg">${[['mix', '全部'], ['photo', '只放有照片的'], ['wall', '只放純文字']].map(([k, t]) => `<button data-so="${k}" class="${(ev.screen_opts?.slides || 'mix') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         <label class="small">每張秒數 <input type="number" id="secs" min="4" max="30" value="${ev.screen_opts?.secs || 8}" style="width:80px"></label></div>
         <p class="small muted">切換投影只改大螢幕和首頁推薦，不會切走大家手機上的畫面。</p>
         <button class="ghost small" data-m="title">一鍵切回安全的標題頁</button></div>
       <div class="card stack"><h2>現場狀況</h2>
         <div class="stat"><div class="s"><span class="small">已加入</span><b>${o.members}</b></div><div class="s"><span class="small">在線</span><b>${o.online}</b></div><div class="s"><span class="small">文字雲</span><b>${o.cloud}</b></div></div>
-        <div class="stat"><div class="s"><span class="small">照片待審</span><b>${o.photo_pending}</b></div><div class="s"><span class="small">照片被回報</span><b style="color:${o.photo_reports ? 'var(--orange)' : ''}">${o.photo_reports}</b></div></div>
-        ${o.photo_pending + o.photo_reports ? '<a class="btn small warm" href="#review">去審核</a>' : ''}</div>
+</div>
       <div class="card stack"><h2>給大家的入口</h2><div class="qr">${qrImg(playerUrl(), 6)}</div><p><a href="${esc(playerUrl())}" target="_blank" rel="noopener">${esc(playerUrl())}</a></p>
         <p class="small muted">${ev.entry_code ? `入場碼：<b>${esc(ev.entry_code)}</b>` : '不需要入場碼，掃碼後輸入名字即可加入。'}</p></div>
       <div class="card stack"><h2>投影電腦開這個</h2><p class="small">投影頁只能看、不能操作。請只在投影電腦上開，不要分享給參加者。</p>
@@ -76,7 +75,7 @@ function tReview() {
   let sub2 = 'wall';
   async function load() {
     const box = $('#tb');
-    box.innerHTML = `<div class="tabs"><button data-s="wall" class="${sub2 === 'wall' ? 'on' : ''}">匿名留言</button><button data-s="photo" class="${sub2 === 'photo' ? 'on' : ''}">照片</button><button data-s="qs" class="${sub2 === 'qs' ? 'on' : ''}">留言題目</button></div><div id="rb"><p class="muted">載入中…</p></div>`;
+    box.innerHTML = `<div class="tabs"><button data-s="wall" class="${sub2 === 'wall' ? 'on' : ''}">照片與留言</button><button data-s="qs" class="${sub2 === 'qs' ? 'on' : ''}">留言題目</button></div><div id="rb"><p class="muted">載入中…</p></div>`;
     $$('[data-s]', box).forEach(b => b.onclick = () => { sub2 = b.dataset.s; load(); });
     const rb = $('#rb');
     if (sub2 === 'wall') {
@@ -84,7 +83,7 @@ function tReview() {
       const qt = id => qs.find(q => q.id === id)?.title || '';
       rb.innerHTML = `<p class="small muted">留言送出即上牆，這裡不顯示作者；看到不適合的按「撤下」即可。投影只放作者同意「可投影」的留言。</p>` + (posts.length ? posts.map(p => `<div class="rv"><div class="grow">
         <div class="row small"><span class="pill ${p.status}">${{ pending: '待審', approved: '已通過', rejected: '已退回' }[p.status]}</span><span class="muted">${esc(qt(p.question_id))}・${fmtTime(p.at)}・${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}</span>${p.pinned ? '<span class="pill">📌 置頂</span>' : ''}</div>
-        <div style="white-space:pre-wrap">${esc(p.body)}</div></div>
+        ${p.thumb ? `<a href="${esc(publicUrl(p.photo))}" target="_blank" rel="noopener"><img src="${esc(publicUrl(p.thumb))}" alt="" style="width:120px;max-height:120px;object-fit:cover;border-radius:6px;margin-top:6px"></a>` : ''}<div style="white-space:pre-wrap">${esc(p.body)}</div></div>
         <div class="stack" style="min-width:110px">${p.status !== 'approved' ? `<button class="small" data-a="approved" data-id="${p.id}">通過</button>` : `<button class="small ghost" data-a="rejected" data-id="${p.id}">撤下</button>`}
         ${p.status === 'pending' ? `<button class="small ghost" data-a="rejected" data-id="${p.id}">退回</button>` : ''}
         ${p.status === 'approved' ? `<button class="small ghost" data-pin="${p.pinned ? 0 : 1}" data-id="${p.id}">${p.pinned ? '取消置頂' : '置頂'}</button>` : ''}</div></div>`).join('') : '<p class="muted">目前沒有投稿。</p>');

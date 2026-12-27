@@ -34,16 +34,17 @@ function titleView() {
 /* 照片／留言輪播：看完一輪再重洗，不連續重複 */
 function slidesView() {
   const p = st.payload || { photos: [], wall: [] }; const kind = st.opts?.slides || 'mix'; const secs = Math.max(4, st.opts?.secs || 8) * 1000;
-  const items = [...(kind !== 'wall' ? p.photos.map(x => ({ t: 'p', ...x })) : []), ...(kind !== 'photo' ? p.wall.map(x => ({ t: 'w', ...x })) : [])];
+  const items = pick(p, kind);
   const ids = new Set(items.map(i => i.t + i.id));
   deck = deck.filter(i => ids.has(i.t + i.id)); // 撤下的立即移除
   const sig = [...ids].sort().join();
-  if (!items.length) { clearTimers(); F.innerHTML = `<div class="s-pad"><div class="s-row"><div style="flex:1"><h1 class="s-title">被定格的青春</h1><p class="s-sub">還沒有可投影的照片和故事。<br>打開手機，上傳一張舊照片、寫一段回憶吧！</p></div><div class="s-qr">${qr(playerUrl)}</div></div></div>`; lastSig = sig; return; }
+  if (!items.length) { clearTimers(); F.innerHTML = `<div class="s-pad"><div class="s-row"><div style="flex:1"><h1 class="s-title">那些年，我們的故事</h1><p class="s-sub">還沒有可投影的照片和故事。<br>打開手機，放一張舊照片、寫一段回憶吧！</p></div><div class="s-qr">${qr(playerUrl)}</div></div></div>`; lastSig = sig; return; }
   const cur = F.dataset.cur;
   if (cur && !ids.has(cur)) show(next(items)); // 目前這張被撤下
   if (!slideTimer) { show(next(items)); slideTimer = setInterval(() => show(next(items2())), secs); }
   lastSig = sig;
-  function items2() { const p2 = st.payload || p; const k2 = st.opts?.slides || 'mix'; return [...(k2 !== 'wall' ? p2.photos.map(x => ({ t: 'p', ...x })) : []), ...(k2 !== 'photo' ? p2.wall.map(x => ({ t: 'w', ...x })) : [])]; }
+  function items2() { return pick(st.payload || p, st.opts?.slides || 'mix'); }
+  function pick(pp, k) { const w = pp.wall.map(x => x.photo ? { t: 'p', path: x.photo, caption: x.body, q: x.q, id: x.id } : { t: 'w', ...x }); return w.filter(x => k === 'mix' || (k === 'photo' ? x.t === 'p' : x.t === 'w')); }
   function next(list) {
     if (!deck.length) { deck = shuffle(list); if (deck.length > 1 && deck[0].t + deck[0].id === F.dataset.cur) deck.push(deck.shift()); }
     return deck.shift();
