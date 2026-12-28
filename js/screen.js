@@ -1,8 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281442';
-import { $, $$, esc, shuffle } from './util.js?v=202612281442';
-import { avatarSVG } from './avatars.js?v=202612281442';
-import { confetti, countUp } from './fx.js?v=202612281442';
-import { drawCloud10 } from './cloud10.js?v=202612281442';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281456';
+import { $, $$, esc, shuffle } from './util.js?v=202612281456';
+import { avatarSVG } from './avatars.js?v=202612281456';
+import { confetti, countUp } from './fx.js?v=202612281456';
+import { drawCloud10 } from './cloud10.js?v=202612281456';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -54,7 +54,14 @@ function slidesView() {
   function show(it) {
     if (!it) return;
     F.dataset.cur = it.t + it.id;
-    if (it.t === 'p') F.innerHTML = `<div class="s-photo"><img src="${esc(publicUrl(it.path))}" alt="${esc(it.caption || '')}">${it.caption || it.year ? `<div class="s-cap">${it.year ? it.year + '　' : ''}${esc(it.caption)}${it.nick ? `　— ${esc(it.nick)}` : ''}</div>` : ''}</div>`;
+    if (it.t === 'p') {
+      const url = esc(publicUrl(it.path)), cap = (it.caption || '').trim(), rot = (Math.random() * 4 - 2).toFixed(1);
+      const by = `— ${esc(it.nick || '匿名')}`;
+      F.innerHTML = `<div class="s-photo2 ${cap ? 'with-cap' : ''}"><div class="sp-bg" style="background-image:url('${url}')"></div>
+        <div class="sp-head"><span class="s-en">Ten Years, Still Us.</span><span class="sp-t">那些年，我們的故事</span></div>
+        <figure class="sp-pol" style="--r:${rot}deg"><i class="tape"></i><img src="${url}" alt="${esc(cap || '回憶照片')}"><figcaption>${cap ? '' : `<span>${esc(it.q || '')}</span><span class="by">${by}</span>`}</figcaption></figure>
+        ${cap ? `<div class="sp-cap ${[...cap].length > 70 ? 'long' : ''}"><div class="q">${esc(it.q || '')}</div><p>${esc(cap)}</p><div class="by">${by}</div></div>` : ''}</div>`;
+    }
     else F.innerHTML = `<div class="s-pad" style="justify-content:center"><div class="s-note"><div class="q">${esc(it.q)}</div>${esc(it.body)}<div style="font-size:.55em;color:var(--muted);text-align:right;margin-top:1em">— ${esc(it.nick || '匿名')}</div></div></div>`;
   }
 }

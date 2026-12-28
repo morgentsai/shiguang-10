@@ -6,7 +6,7 @@
 <title>投影｜拾光</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=202612281442">
+<link rel="stylesheet" href="css/style.css?v=202612281456">
 <style>
 html,body{height:100%;overflow:hidden;background:#153E38}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
@@ -23,6 +23,26 @@ html,body{height:100%;overflow:hidden;background:#153E38}
 .s-photo{position:absolute;inset:0;background:#111;display:flex;align-items:center;justify-content:center}
 .s-photo img{max-width:100%;max-height:100%;object-fit:contain}
 .s-cap{position:absolute;left:0;right:0;bottom:0;padding:1.2em 2em;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-family:var(--serif);font-size:1.6em}
+.s-photo2{position:absolute;inset:0;overflow:hidden;background:#0E2C28;display:flex;align-items:center;justify-content:center;gap:4em;padding:5em 5em 2.5em}
+.sp-bg{position:absolute;inset:-8%;background-size:cover;background-position:center;filter:blur(2.2em) brightness(.42) saturate(1.2);transform:scale(1.1)}
+.s-photo2::after{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,transparent 40%,rgba(8,26,23,.75) 100%);pointer-events:none}
+.sp-head{position:absolute;left:3em;top:1.6em;right:3em;display:flex;gap:1.2em;align-items:baseline;z-index:2;color:#F3E9D2}
+.sp-head .s-en{color:#E9B27F;font-size:1.3em}.sp-head .sp-t{font-family:var(--serif);font-size:1.15em;letter-spacing:.15em;opacity:.85}
+.sp-pol{position:relative;z-index:1;margin:0;background:#FBF6EB;padding:1.1em 1.1em 0;border-radius:.25em;box-shadow:0 1.6em 3.2em rgba(0,0,0,.55),0 .2em .5em rgba(0,0,0,.3);transform:rotate(var(--r));animation:spIn .9s cubic-bezier(.2,.8,.2,1) both;flex:none;max-width:62%}
+.with-cap .sp-pol{max-width:52%}
+.sp-pol img{display:block;max-height:22.5em;max-width:100%;width:auto;object-fit:contain;border-radius:.1em;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.with-cap .sp-pol figcaption{min-height:1.6em}
+.sp-pol figcaption{display:flex;justify-content:space-between;gap:1em;padding:.7em .3em .9em;font-family:var(--serif);color:var(--green);font-size:1.15em;min-height:2.2em;align-items:center}
+.sp-pol figcaption span:first-child{color:var(--orange);font-weight:700}
+.sp-pol .tape{position:absolute;top:-1em;left:50%;width:7em;height:2em;transform:translateX(-50%) rotate(-3deg);background:rgba(233,178,127,.75);box-shadow:0 .1em .3em rgba(0,0,0,.15);mask:linear-gradient(90deg,transparent 0 .15em,#000 .15em calc(100% - .15em),transparent 0)}
+.sp-cap{position:relative;z-index:1;flex:1;max-width:38%;color:#F7F0E1;animation:spCap 1s .25s both}
+.sp-cap .q{display:inline-block;font-weight:700;color:#153E38;background:#E9B27F;border-radius:99px;padding:.25em .9em;font-size:1.05em;margin-bottom:.9em}
+.sp-cap p{font-family:var(--serif);font-size:1.9em;line-height:1.7;margin:0;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden;border-left:.15em solid #E9B27F;padding-left:.8em}
+.sp-cap.long p{font-size:1.5em;-webkit-line-clamp:10}
+.sp-cap .by{margin-top:1em;font-size:1.25em;color:#E9D8B8;text-align:right}
+@keyframes spIn{from{opacity:0;transform:translateY(1.5em) rotate(calc(var(--r) - 4deg)) scale(.96)}to{opacity:1;transform:rotate(var(--r))}}
+@keyframes spCap{from{opacity:0;transform:translateX(1.5em)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sp-pol,.sp-cap{animation:none}}
 .s-note{max-width:70%;margin:auto;background:#FFF9E9;border:1px solid #EADFC4;padding:2.4em 3em;border-radius:.4em;box-shadow:0 .4em 0 #EADFC4;font-family:var(--serif);font-size:2.1em;line-height:1.7;white-space:pre-wrap;word-break:break-word}
 .s-note .q{font-size:.6em;color:var(--orange);font-family:var(--sans);font-weight:700}
 .s-opts{display:grid;grid-template-columns:1fr 1fr;gap:1em;font-size:1.7em;margin-top:1em}
@@ -39,5 +59,5 @@ html,body{height:100%;overflow:hidden;background:#153E38}
 <div id="stage"><div id="frame"><div class="s-pad"><p class="s-mid">載入中…</p></div></div></div>
 <button id="fs" class="small">全螢幕</button><span id="off"></span>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script type="module" src="js/screen.js?v=202612281442"></script>
+<script type="module" src="js/screen.js?v=202612281456"></script>
 </body></html>
