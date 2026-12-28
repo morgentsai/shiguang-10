@@ -1,9 +1,9 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612281233';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612281233';
-import { renderMeTime } from './metime.js?v=202612281233';
-import { drawCloud10 } from './cloud10.js?v=202612281233';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612281233';
-import { confetti, countUp } from './fx.js?v=202612281233';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612281442';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612281442';
+import { renderMeTime } from './metime.js?v=202612281442';
+import { drawCloud10 } from './cloud10.js?v=202612281442';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612281442';
+import { confetti, countUp } from './fx.js?v=202612281442';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null;
@@ -121,11 +121,19 @@ const STARTERS = {
 const REACTS = [['same', '❤️', '我也有同感'], ['laugh', '😂', '我還記得'], ['miss', '🥹', '好懷念'], ['there', '🙋', '我也在場']];
 function renderWall() {
   let qs = [], posts = [], mine = [], filter = '', sort = 'new', tab = 'wall', seed = Math.random();
-  let cur = null, drafts = {}, opts = null, busy = false;
+  let cur = null, curFree = null, drafts = {}, opts = null, busy = false;
   const ro = secStatus('wall') === 'view';
   const dkey = 'shiguang-wall-drafts:' + EVENT;
-  try { const d = JSON.parse(localStorage.getItem(dkey) || '{}'); Object.entries(d).forEach(([k, v]) => { drafts[k] = { body: v }; }); } catch {}
-  const saveLocal = () => { const o = {}; Object.entries(drafts).forEach(([k, v]) => { if (v.body && !v.post) o[k] = v.body; }); localStorage.setItem(dkey, JSON.stringify(o)); };
+  // 草稿：一般題用題目 id 當 key；自由分享每一則各有自己的 key（n:新草稿、p:已送出）
+  try {
+    const d = JSON.parse(localStorage.getItem(dkey) || '{}');
+    Object.entries(d).forEach(([k, v]) => { drafts[k] = typeof v === 'string' ? { body: v } : { qid: v.qid, title: v.title || '', body: v.body || '' }; });
+  } catch {}
+  const saveLocal = () => {
+    const o = {};
+    Object.entries(drafts).forEach(([k, v]) => { if (v.post) return; if (v.qid) { if ((v.body || '').trim() || (v.title || '').trim()) o[k] = { qid: v.qid, title: v.title || '', body: v.body || '' }; } else if (v.body) o[k] = v.body; });
+    localStorage.setItem(dkey, JSON.stringify(o));
+  };
   view.innerHTML = `<h1>那些年，我們的故事</h1>
    <p class="small muted">投稿時可以選匿名或署名。匿名時大家看不到你的名字，但故事本身仍可能被熟人認出。</p>
    <div class="tabs big-tabs"><button data-t="wall" class="on">故事牆</button>${ro ? '' : '<button data-t="write">＋投稿故事</button>'}</div><div id="wbody"></div>`;
@@ -137,16 +145,28 @@ function renderWall() {
       syncMine(); draw();
     } catch (e) { toast(errMsg(e), 'err'); }
   }
-  // 每題對應自己最新的一則；未修改的草稿跟著伺服器內容走
+  const isFree = q => !!q?.free;
+  const qById = id => qs.find(q => q.id === id);
+  const qOf = k => qById(drafts[k]?.qid || k);
+  const freeKeys = q => Object.keys(drafts).filter(k => drafts[k].qid === q.id).sort((a, b) => (a[0] === 'p' ? 0 : 1) - (b[0] === 'p' ? 0 : 1));
+  // 一般題對應自己最新的一則；自由分享每一則都保留。未修改的草稿跟著伺服器內容走
   function syncMine() {
     const byQ = {};
-    mine.forEach(p => { if (!byQ[p.question_id]) byQ[p.question_id] = p; });
+    mine.forEach(p => { if (!isFree(qById(p.question_id)) && !byQ[p.question_id]) byQ[p.question_id] = p; });
     if (!opts) { const p = mine[0]; opts = p ? { nick: !!p.show_nick, screen: !!p.allow_screen, book: !!p.allow_book } : { nick: false, screen: true, book: true }; }
     qs.forEach(q => {
+      if (isFree(q)) return;
       const p = byQ[q.id], d = drafts[q.id];
       if (p) { if (d && d.post && d.post.id === p.id && dirty(q.id)) d.post = p; else drafts[q.id] = { body: p.body, post: p }; }
       else if (d && d.post) delete drafts[q.id];
     });
+    const live = new Set();
+    mine.forEach(p => {
+      const q = qById(p.question_id); if (!isFree(q)) return;
+      const k = 'p:' + p.id, d = drafts[k]; live.add(k);
+      if (d && d.post && dirty(k)) d.post = p; else drafts[k] = { qid: q.id, title: p.title || '', body: p.body, post: p };
+    });
+    Object.keys(drafts).forEach(k => { if (k.startsWith('p:') && !live.has(k)) delete drafts[k]; });
   }
   function qTitle(id) { return qs.find(q => q.id === id)?.title || ''; }
   function draw() {
@@ -165,12 +185,17 @@ function renderWall() {
     $('#goWrite') && ($('#goWrite').onclick = () => setTab('write'));
     $$('.reacts button', box).forEach(b => b.onclick = () => react(b.dataset.id, b.dataset.k));
     $$('.nphoto', box).forEach(b => b.onclick = () => openPhoto(b.dataset.full, b.querySelector('img').alt));
-    $$('[data-edit]', box).forEach(b => b.onclick = () => { cur = b.dataset.edit; setTab('write'); });
+    $$('[data-edit]', box).forEach(b => b.onclick = () => { editPost(b.dataset.edit); setTab('write'); });
+  }
+  function editPost(id) {
+    const p = mine.find(x => x.id === id) || posts.find(x => x.id === id); if (!p) return;
+    cur = p.question_id; if (isFree(qById(p.question_id))) curFree = 'p:' + p.id;
   }
   const sum = c => Object.values(c || {}).reduce((a, b) => a + b, 0);
+  const postLabel = p => p.title ? `${qTitle(p.question_id)}・${p.title}` : qTitle(p.question_id);
   function noteHTML(p) {
-    return `<article class="note ${p.thumb ? 'has-photo' : ''} ${p.mine ? 'is-mine' : ''}">${p.thumb ? `<button class="nphoto" data-full="${esc(publicUrl(p.photo))}" aria-label="放大照片"><img loading="lazy" src="${esc(publicUrl(p.thumb))}" alt="${esc(p.body || '回憶照片')}"></button>` : ''}<div class="q">${p.pinned ? '📌 ' : ''}${esc(qTitle(p.question_id))}</div>${p.body ? `<div class="body">${esc(p.body)}</div>` : ''}
-      <div class="row small muted" style="justify-content:space-between;margin:2px 0 6px"><span>— ${p.nick ? esc(p.nick) : '匿名'}</span>${p.mine && !ro ? `<button class="small ghost" data-edit="${p.question_id}">我的・編輯</button>` : ''}</div>
+    return `<article class="note ${p.thumb ? 'has-photo' : ''} ${p.mine ? 'is-mine' : ''}">${p.thumb ? `<button class="nphoto" data-full="${esc(publicUrl(p.photo))}" aria-label="放大照片"><img loading="lazy" src="${esc(publicUrl(p.thumb))}" alt="${esc(p.body || '回憶照片')}"></button>` : ''}<div class="q">${p.pinned ? '📌 ' : ''}${esc(postLabel(p))}</div>${p.body ? `<div class="body">${esc(p.body)}</div>` : ''}
+      <div class="row small muted" style="justify-content:space-between;margin:2px 0 6px"><span>— ${p.nick ? esc(p.nick) : '匿名'}</span>${p.mine && !ro ? `<button class="small ghost" data-edit="${p.id}">我的・編輯</button>` : ''}</div>
       <div class="reacts">${REACTS.map(([k, e, t]) => `<button data-id="${p.id}" data-k="${k}" class="${p.mine_reaction === k ? 'on' : ''}" aria-pressed="${p.mine_reaction === k}" title="${t}">${e} ${p.counts?.[k] || 0}</button>`).join('')}</div></article>`;
   }
   async function react(id, k) {
@@ -179,29 +204,46 @@ function renderWall() {
     catch (e) { toast(errMsg(e), 'err'); }
   }
 
-  /* ---------- 投稿：六題分頁、選填、一次送出，送出後本人可再改 ---------- */
-  const act = () => qs.filter(q => q.active || drafts[q.id]?.post);
+  /* ---------- 投稿：各題分頁、選填、一次送出，送出後本人可再改；自由分享可以寫很多則 ---------- */
+  const act = () => qs.filter(q => q.active || (isFree(q) ? freeKeys(q).some(k => drafts[k].post) : drafts[q.id]?.post));
+  const allKeys = () => act().flatMap(q => isFree(q) ? freeKeys(q) : [q.id]);
   const filled = d => !!(d && ((d.body || '').trim() || d.photo || (d.post?.photo && !d.removePhoto)));
   const optsChanged = p => p && (!!p.show_nick !== opts.nick || !!p.allow_screen !== opts.screen || !!p.allow_book !== opts.book);
-  function dirty(qid) {
-    const d = drafts[qid]; if (!d) return false;
-    if (!d.post) return filled(d);
-    return (d.body || '').trim() !== (d.post.body || '').trim() || !!d.photo || !!d.removePhoto || optsChanged(d.post);
+  function dirty(k) {
+    const d = drafts[k]; if (!d) return false;
+    if (!d.post) return filled(d) || (!!d.qid && !!(d.title || '').trim());
+    return (d.body || '').trim() !== (d.post.body || '').trim() || (!!d.qid && (d.title || '').trim() !== (d.post.title || '')) || !!d.photo || !!d.removePhoto || optsChanged(d.post);
   }
-  function state(qid) {
-    const d = drafts[qid];
-    if (d?.post) return dirty(qid) ? 'edited' : 'sent';
-    return filled(d) ? 'draft' : 'empty';
+  function state(k) {
+    const d = drafts[k];
+    if (d?.post) return dirty(k) ? 'edited' : 'sent';
+    return dirty(k) ? 'draft' : 'empty';
   }
+  function tabState(q) {
+    if (!isFree(q)) return state(q.id);
+    const ss = freeKeys(q).map(state);
+    return ss.includes('edited') ? 'edited' : ss.includes('draft') ? 'draft' : ss.includes('sent') ? 'sent' : 'empty';
+  }
+  const newFree = q => { const k = 'n:' + uid(); drafts[k] = { qid: q.id, title: '', body: '' }; return k; };
   const STATE = { sent: '已送出', edited: '已修改，未送出', draft: '已填，未送出', empty: '' };
+  const barText = () => { const n = allKeys().filter(dirty).length; return [n, n ? `有 <b>${n}</b> 則還沒送出` : (allKeys().some(k => drafts[k]?.post) ? '全部都送出了 ✓' : '寫好任何一題就能送出')]; };
   function drawCompose(box) {
     const list = act();
     if (!list.length) { box.innerHTML = `<div class="card center muted">目前沒有開放的題目。</div>`; return; }
     if (!cur || !list.some(q => q.id === cur)) cur = list[0].id;
-    const i = list.findIndex(q => q.id === cur), q = list[i], d = drafts[q.id] || (drafts[q.id] = { body: '' });
+    const i = list.findIndex(q => q.id === cur), q = list[i], free = isFree(q);
+    let dk = q.id;
+    if (free) {
+      const ks = freeKeys(q);
+      if (!curFree || !ks.includes(curFree)) curFree = ks.find(k => !drafts[k].post) || ks[0] || newFree(q);
+      dk = curFree;
+    }
+    const d = drafts[dk] || (drafts[dk] = { body: '' });
+    const fks = free ? freeKeys(q) : [];
     const starters = STARTERS[q.title] || [];
-    const pending = list.filter(x => dirty(x.id)).length;
+    const [pending, bar] = barText();
     const showPhoto = d.photo ? d.photo.thumbUrl : (d.post?.thumb && !d.removePhoto ? publicUrl(d.post.thumb) : null);
+    const st = state(dk);
     box.innerHTML = `
       <div class="card stack">
         <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px"><b class="small">署名方式</b><div class="seg" role="group" aria-label="署名方式" style="margin-top:6px">
@@ -211,59 +253,72 @@ function renderWall() {
         <label class="check"><input type="checkbox" id="o2" ${opts.book ? 'checked' : ''}> 可以收錄到會後紀念冊</label>
       </div>
       <p class="small muted" style="margin:14px 0 6px">每一題都是選填，挑想寫的就好。點上面的題目可以隨時切換、回來修改。</p>
-      <div class="qtabs" role="tablist" aria-label="題目">${list.map((x, k) => { const s = state(x.id); return `<button role="tab" aria-selected="${x.id === cur}" data-q="${x.id}" class="qtab ${x.id === cur ? 'on' : ''} st-${s}"><span class="n">${k + 1}</span>${esc(x.title)}${s !== 'empty' ? `<span class="dot" aria-label="${STATE[s]}"></span>` : ''}</button>`; }).join('')}</div>
+      <div class="qtabs" role="tablist" aria-label="題目">${list.map((x, k) => { const s = tabState(x); return `<button role="tab" aria-selected="${x.id === cur}" data-q="${x.id}" class="qtab ${x.id === cur ? 'on' : ''} st-${s} ${isFree(x) ? 'free' : ''}"><span class="n">${isFree(x) ? '＋' : k + 1}</span>${esc(x.title)}${s !== 'empty' ? `<span class="dot" aria-label="${STATE[s]}"></span>` : ''}</button>`; }).join('')}</div>
       <form class="card stack" id="qform" style="margin-top:10px">
-        <div class="row small"><span class="grow muted">第 ${i + 1} / ${list.length} 題</span>${state(q.id) !== 'empty' ? `<span class="pill ${state(q.id) === 'sent' ? 'approved' : 'pending'}">${STATE[state(q.id)]}</span>` : ''}</div>
+        <div class="row small"><span class="grow muted">${free ? '自由分享・想寫幾則都可以' : `第 ${i + 1} / ${list.filter(x => !isFree(x)).length} 題`}</span>${st !== 'empty' ? `<span class="pill ${st === 'sent' ? 'approved' : 'pending'}" id="stp">${STATE[st]}</span>` : ''}</div>
         <div><div class="note-q">${esc(q.title)}</div><h3 style="margin:4px 0 0">${esc(q.prompt)}</h3></div>
-        ${starters.length ? `<div class="chips" role="group" aria-label="點一句當開頭">${starters.map(t => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>` : ''}
+        ${free ? `<div class="chips free-list" role="group" aria-label="我的自由分享">${fks.map((k, n) => { const x = drafts[k], s = state(k); return `<button type="button" class="chip ${k === dk ? 'on' : ''}" data-fk="${k}">${esc((x.title || '').trim() || `第 ${n + 1} 則（未命名）`)}${s !== 'empty' ? `<span class="dot st-${s}"></span>` : ''}</button>`; }).join('')}<button type="button" class="chip add" id="fnew">＋ 再寫一則</button></div>
+          <label class="stack" style="gap:4px"><span class="small"><b>標題</b>（必填，20 字以內）</span><input id="ftitle" maxlength="20" placeholder="例如：那年的宵夜、第一次出國" value="${esc(d.title || '')}"></label>` : ''}
+        ${starters.length ? `<div class="chips" role="group" aria-label="點一句當開頭">${starters.map(t => `<button type="button" class="chip st">${esc(t)}</button>`).join('')}</div>` : ''}
         <div class="row"><label class="btn ghost small" for="qf">📷 ${showPhoto ? '換一張照片' : '加一張照片'}</label><input type="file" id="qf" accept="image/*" class="hidden">
           ${showPhoto ? `<img src="${esc(showPhoto)}" alt="已選的照片" class="qthumb"><button type="button" class="small ghost" id="qfrm" aria-label="移除照片">✕</button>` : `<span class="small muted">${q.min_len ? '照片選填' : '這題放照片就好，也可以補一句'}</span>`}</div>
-        <textarea id="qt" maxlength="${q.max_len || 300}" aria-label="你的故事" placeholder="${showPhoto ? '說說這張照片（選填）' : '一句話也可以'}" style="min-height:110px"></textarea>
+        <textarea id="qt" maxlength="${q.max_len || 300}" aria-label="你的故事" placeholder="${showPhoto ? '說說這張照片（選填）' : free ? '想分享什麼都可以' : '一句話也可以'}" style="min-height:110px"></textarea>
         <div class="row"><button type="button" class="ghost small" id="prev" ${i === 0 ? 'disabled' : ''}>← 上一題</button><span class="grow"></span>
           <button type="button" class="ghost small" id="next">${i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題 →' : '略過這題 →')}</button></div>
-        ${d.post ? `<div class="row small"><span class="muted grow">已送出的故事可以隨時修改，只有你自己能改。</span><button type="button" class="small ghost" id="wd">撤回這則</button></div>` : ''}
+        ${d.post ? `<div class="row small"><span class="muted grow">已送出的故事可以隨時修改，只有你自己能改。</span><button type="button" class="small ghost" id="wd">撤回這則</button></div>`
+          : free && (fks.length > 1 || dirty(dk)) ? `<div class="row small"><span class="grow"></span><button type="button" class="small ghost" id="fdel">刪掉這則草稿</button></div>` : ''}
       </form>
-      <div class="sendbar"><span class="small">${pending ? `有 <b>${pending}</b> 則還沒送出` : (list.some(x => drafts[x.id]?.post) ? '全部都送出了 ✓' : '寫好任何一題就能送出')}</span>
+      <div class="sendbar"><span class="small">${bar}</span>
         <button class="warm" id="sendAll" ${pending && !busy ? '' : 'disabled'}>${busy ? '送出中…' : `送出${pending ? ` ${pending} 則` : ''}`}</button></div>`;
     const t = $('#qt'); t.value = d.body || '';
     const refresh = () => drawCompose(box);
     t.oninput = () => { d.body = t.value; saveLocal(); updBar(); };
+    $('#ftitle') && ($('#ftitle').oninput = e => { d.title = e.target.value; saveLocal(); updBar(); const c = $(`[data-fk="${dk}"]`); if (c) c.firstChild.textContent = d.title.trim() || '（未命名）'; });
     function updBar() {
-      const n = list.filter(x => dirty(x.id)).length;
-      $('.sendbar span').innerHTML = n ? `有 <b>${n}</b> 則還沒送出` : (list.some(x => drafts[x.id]?.post) ? '全部都送出了 ✓' : '寫好任何一題就能送出');
+      const [n, txt] = barText();
+      $('.sendbar span').innerHTML = txt;
       const b = $('#sendAll'); b.disabled = !n || busy; b.textContent = busy ? '送出中…' : `送出${n ? ` ${n} 則` : ''}`;
-      const tab = $(`.qtab[data-q="${q.id}"]`); if (tab) { const s = state(q.id); tab.className = `qtab on st-${s}`; tab.querySelector('.dot')?.remove(); if (s !== 'empty') tab.insertAdjacentHTML('beforeend', `<span class="dot" aria-label="${STATE[s]}"></span>`); }
+      const tb = $(`.qtab[data-q="${q.id}"]`); if (tb) { const s = tabState(q); tb.classList.remove('st-sent', 'st-draft', 'st-edited', 'st-empty'); tb.classList.add('st-' + s); tb.querySelector('.dot')?.remove(); if (s !== 'empty') tb.insertAdjacentHTML('beforeend', `<span class="dot" aria-label="${STATE[s]}"></span>`); }
       $('#next').textContent = i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題 →' : '略過這題 →');
+      const s2 = state(dk), pl = $('#stp');
+      if (pl) { pl.textContent = STATE[s2]; pl.className = `pill ${s2 === 'sent' ? 'approved' : 'pending'}`; pl.hidden = s2 === 'empty'; }
+      else if (s2 !== 'empty') $('#qform .row.small').insertAdjacentHTML('beforeend', `<span class="pill pending" id="stp">${STATE[s2]}</span>`);
+      const fc = $(`[data-fk="${dk}"]`); if (fc) { fc.querySelector('.dot')?.remove(); if (s2 !== 'empty') fc.insertAdjacentHTML('beforeend', `<span class="dot st-${s2}"></span>`); }
     }
     $$('[data-nick]', box).forEach(b => b.onclick = () => { opts.nick = b.dataset.nick === '1'; refresh(); });
     $('#o1').onchange = e => { opts.screen = e.target.checked; updBar(); };
     $('#o2').onchange = e => { opts.book = e.target.checked; updBar(); };
     $$('.qtab', box).forEach(b => b.onclick = () => { cur = b.dataset.q; refresh(); });
+    $$('[data-fk]', box).forEach(b => b.onclick = () => { curFree = b.dataset.fk; refresh(); });
+    $('#fnew') && ($('#fnew').onclick = () => { const blank = fks.find(k => !drafts[k].post && !dirty(k)); curFree = blank || newFree(q); refresh(); setTimeout(() => $('#ftitle')?.focus(), 0); });
+    $('#fdel') && ($('#fdel').onclick = () => { if (dirty(dk) && !confirm('刪掉這則還沒送出的草稿？')) return; delete drafts[dk]; curFree = null; saveLocal(); refresh(); });
     $('#prev').onclick = () => { cur = list[Math.max(0, i - 1)].id; refresh(); };
     $('#next').onclick = () => { cur = list[(i + 1) % list.length].id; refresh(); };
-    $$('.chip', box).forEach(c => c.onclick = () => { const v = t.value.trim(); t.value = (v && !starters.includes(v)) ? v + c.textContent : c.textContent; d.body = t.value; saveLocal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); updBar(); });
+    $$('.chip.st', box).forEach(c => c.onclick = () => { const v = t.value.trim(); t.value = (v && !starters.includes(v)) ? v + c.textContent : c.textContent; d.body = t.value; saveLocal(); t.focus(); t.setSelectionRange(t.value.length, t.value.length); updBar(); });
     $('#qf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { d.photo = await prepImage(f); d.removePhoto = false; refresh(); } catch { toast('這張無法讀取，請改用 JPEG 再試一次', 'err'); } };
     $('#qfrm') && ($('#qfrm').onclick = () => { if (d.photo) d.photo = null; else d.removePhoto = true; refresh(); });
     $('#qform').onsubmit = e => e.preventDefault();
     $('#wd') && ($('#wd').onclick = async () => {
       if (!confirm('撤回後這則故事會從牆上消失，確定嗎？')) return;
-      try { await rpc('wall_withdraw', P({ p_post: d.post.id })); delete drafts[q.id]; toast('已撤回'); await load(); } catch (err) { toast(errMsg(err), 'err'); }
+      try { await rpc('wall_withdraw', P({ p_post: d.post.id })); delete drafts[dk]; curFree = null; toast('已撤回'); await load(); } catch (err) { toast(errMsg(err), 'err'); }
     });
     $('#sendAll').onclick = sendAll;
   }
+  function goTo(k) { const q = qOf(k); cur = q.id; if (isFree(q)) curFree = k; draw(); }
   async function sendAll() {
-    const list = act().filter(x => dirty(x.id));
-    for (const q of list) {
-      const d = drafts[q.id], starters = STARTERS[q.title] || [];
+    const keys = allKeys().filter(dirty);
+    for (const k of keys) {
+      const q = qOf(k), d = drafts[k], starters = STARTERS[q.title] || [];
       let v = (d.body || '').trim(); if (starters.includes(v)) v = '';
       const hasPhoto = d.photo || (d.post?.photo && !d.removePhoto);
-      if (!v && !hasPhoto) { cur = q.id; draw(); return toast(`「${q.title}」再補幾個字，或先清空它`, 'err'); }
+      if (isFree(q) && !(d.title || '').trim()) { goTo(k); return toast('自由分享要先下一個標題', 'err'); }
+      if (!v && !hasPhoto) { goTo(k); return toast(`「${isFree(q) ? d.title.trim() : q.title}」再補幾個字，或先清空它`, 'err'); }
     }
     busy = true; draw();
     let ok = 0;
     try {
-      for (const q of list) {
-        const d = drafts[q.id], starters = STARTERS[q.title] || [];
+      for (const k of keys) {
+        const q = qOf(k), d = drafts[k], starters = STARTERS[q.title] || [];
         let v = (d.body || '').trim(); if (starters.includes(v)) v = '';
         let ph = d.removePhoto ? { remove: true } : null;
         if (d.photo) {
@@ -272,7 +327,7 @@ function renderWall() {
           const o2 = await sb.storage.from(BUCKET).upload(base + '_t.jpg', d.photo.small, { contentType: 'image/jpeg', upsert: false }); if (o2.error) throw o2.error;
           ph = { path: base + '.jpg', thumb: base + '_t.jpg', w: d.photo.w, h: d.photo.h };
         }
-        await rpc('wall_submit', P({ p_question: q.id, p_body: v, p_screen: opts.screen, p_book: opts.book, p_post: d.post?.id || null, p_photo: ph, p_nick: opts.nick }));
+        await rpc('wall_submit2', P({ p_question: q.id, p_body: v, p_screen: opts.screen, p_book: opts.book, p_post: d.post?.id || null, p_photo: ph, p_nick: opts.nick, p_title: isFree(q) ? (d.title || '').trim() : null }));
         d.photo = null; d.removePhoto = false; d.post = { id: '_pending' }; ok++;
       }
       toast(`已送出 ${ok} 則，故事牆上看得到了`);
@@ -280,11 +335,11 @@ function renderWall() {
     finally {
       busy = false;
       Object.keys(drafts).forEach(k => { if (drafts[k].post?.id === '_pending') delete drafts[k]; });
-      saveLocal(); await load();
+      curFree = null; saveLocal(); await load();
     }
   }
   const editQ = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
-  load().then(() => { if (editQ) { const p = mine.find(x => x.id === editQ); if (p) { cur = p.question_id; setTab('write'); } } });
+  load().then(() => { if (editQ && mine.some(x => x.id === editQ)) { editPost(editQ); setTab('write'); } });
   return onPulse(t => { if (['wall', '*', 'tick'].includes(t) && tab === 'wall') load(); });
 }
 

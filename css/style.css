@@ -261,3 +261,9 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .qzs-q.has-img .qzs-clock{position:absolute;right:-.4em;top:-.6em;font-size:.6em}
 .qzs-q.has-img .qzs-opts{grid-column:2;grid-row:3;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:.6em;min-height:0;margin:0}
 .qzs-q.has-img .qzs-opt{font-size:1.5em;padding:.3em 1em;min-height:0}
+/* 自由分享 */
+.qtab.free{border-style:dashed}.qtab.free.on{border-style:solid}
+.free-list .chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+.free-list .chip .dot{width:8px;height:8px;border-radius:50%;margin-left:6px;display:inline-block}
+.free-list .chip .dot.st-sent{background:var(--ok,#3b7d4f)}.free-list .chip .dot.st-draft,.free-list .chip .dot.st-edited{background:var(--orange)}
+.free-list .chip.add{background:#fff;border-style:dashed}

@@ -8,7 +8,7 @@ const MSG = {
   AUTH: '登入狀態失效，請重新加入。', HOST_AUTH: '主辦密碼不正確。', SCREEN_AUTH: '投影連結不正確。', NO_EVENT: '找不到這個活動。',
   BAD_ENTRY: '入場碼不正確，請向工作人員確認。', BAD_NICK: '名字需為 1–12 個字。', NICK_TAKEN: '這個名字已有人使用，可以加個字區分，例如「小美3」。',
   JOIN_PAUSED: '目前暫停新加入，請找工作人員協助。', BAD_RECOVER: '恢復碼不正確或已過期。', CLOSED: '這一區目前沒有開放投稿。',
-  BAD_LENGTH: '字數不符合規定。', RATE: '送出太頻繁，請稍等一下。', LOCKED: '已經鎖定，不能再修改。', NOT_PICKING: '目前不是選卡時間。',
+  BAD_LENGTH: '字數不符合規定。', BAD_TITLE: '自由分享要下一個標題（20 字以內）。', RATE: '送出太頻繁，請稍等一下。', LOCKED: '已經鎖定，不能再修改。', NOT_PICKING: '目前不是選卡時間。',
   BAD_CARD: '卡片格式錯誤。', BAD_TOPIC: '主題不在本場詞庫。', DUP_TOPIC: '同一張卡不能重複選詞。', INCOMPLETE: '要選滿 16 格才能鎖定。',
   NOT_YOUR_TURN: '還沒輪到你。', ALREADY_SHARING: '主持人已開始計時，不能再改選。', NOT_ON_CARD: '這個詞不在你的卡上。',
   NOT_OPEN: '這題已經截止。', PAUSED: '目前暫停中。', TOO_LATE: '時間到了，這題來不及作答。', NOT_JOINED: '請先加入挑戰。',

@@ -1,6 +1,6 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281233';
-import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612281233';
-import { drawCloud10 } from './cloud10.js?v=202612281233';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281442';
+import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612281442';
+import { drawCloud10 } from './cloud10.js?v=202612281442';
 
 const view = $('#view');
 const KK = 'shiguang-host:' + EVENT;
@@ -82,7 +82,7 @@ function tReview() {
       const [posts, qs] = await Promise.all([rpc('host_wall_list', H()), rpc('wall_questions_list', { p_code: EVENT })]).catch(e => (toast(errMsg(e), 'err'), [[], []]));
       const qt = id => qs.find(q => q.id === id)?.title || '';
       rb.innerHTML = `<p class="small muted">留言送出即上牆，這裡不顯示作者；看到不適合的按「撤下」即可。投影只放作者同意「可投影」的留言。</p>` + (posts.length ? posts.map(p => `<div class="rv"><div class="grow">
-        <div class="row small"><span class="pill ${p.status}">${{ pending: '待審', approved: '已通過', rejected: '已退回' }[p.status]}</span><span class="muted">${esc(qt(p.question_id))}・${fmtTime(p.at)}・${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}</span>${p.pinned ? '<span class="pill">📌 置頂</span>' : ''}</div>
+        <div class="row small"><span class="pill ${p.status}">${{ pending: '待審', approved: '已通過', rejected: '已退回' }[p.status]}</span><span class="muted">${esc(qt(p.question_id))}${p.title ? `・「${esc(p.title)}」` : ""}・${fmtTime(p.at)}・${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}</span>${p.pinned ? '<span class="pill">📌 置頂</span>' : ''}</div>
         ${p.thumb ? `<a href="${esc(publicUrl(p.photo))}" target="_blank" rel="noopener"><img src="${esc(publicUrl(p.thumb))}" alt="" style="width:120px;max-height:120px;object-fit:cover;border-radius:6px;margin-top:6px"></a>` : ''}<div style="white-space:pre-wrap">${esc(p.body)}</div></div>
         <div class="stack" style="min-width:110px">${p.status !== 'approved' ? `<button class="small" data-a="approved" data-id="${p.id}">通過</button>` : `<button class="small ghost" data-a="rejected" data-id="${p.id}">撤下</button>`}
         ${p.status === 'pending' ? `<button class="small ghost" data-a="rejected" data-id="${p.id}">退回</button>` : ''}
