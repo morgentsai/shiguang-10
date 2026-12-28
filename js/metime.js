@@ -1,18 +1,18 @@
 // Me Time：所有內容只在這支手機處理，不上傳、不送出、不記錄。
-import { $, $$, esc, toast } from './util.js?v=202612281612';
+import { $, $$, esc, toast } from './util.js?v=202612281620';
 
 const STYLES = [
-  { key: 'campus', name: '校園時光', ink: '#3A2E25', zone: [0.2, 0.53], img: 'bg1' },
-  { key: 'grad', name: '畢業那天', ink: '#2C3440', zone: [0.14, 0.68], img: 'bg2' },
-  { key: 'banyan', name: '老樹下', ink: '#3D3122', zone: [0.25, 0.55], img: 'bg3' },
-  { key: 'night', name: '月光晚安', ink: '#2E2A3F', zone: [0.27, 0.69], img: 'bg4' },
-  { key: 'pond', name: '池畔午後', ink: '#2B3A2F', zone: [0.3, 0.67], img: 'bg5' },
-  { key: 'ride', name: '青春出發', ink: '#4A2C2C', zone: [0.17, 0.67], img: 'bg6' },
+  { key: 'campus', name: '校園時光', ink: '#3A2E25', zone: [0.15, 0.5], img: 'bg1' },
+  { key: 'grad', name: '畢業那天', ink: '#2C3440', zone: [0.13, 0.64], img: 'bg2' },
+  { key: 'banyan', name: '老樹下', ink: '#3D3122', zone: [0.23, 0.52], img: 'bg3' },
+  { key: 'night', name: '月光晚安', ink: '#2E2A3F', zone: [0.25, 0.65], img: 'bg4' },
+  { key: 'pond', name: '池畔午後', ink: '#2B3A2F', zone: [0.28, 0.64], img: 'bg5' },
+  { key: 'ride', name: '青春出發', ink: '#4A2C2C', zone: [0.16, 0.64], img: 'bg6' },
   { key: 'photo', name: '我的青春', ink: '#fff' },
 ];
 const IMGS = {};
 const imgReady = Promise.all(STYLES.filter(s => s.img).map(s => new Promise(res => { const i = new Image(); i.onload = () => { IMGS[s.key] = i; res(); }; i.onerror = res; i.src = `img/metime/${s.img}.jpg`; })));
-const RATIOS = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080] };
+const RATIOS = { '9:16': [1080, 1920] };
 const IDEAS = ['看見現在的你，我最想稱讚你的是……', '原來這十年，我們真的做到了……', '有一件事，希望你永遠不要忘記……', '如果現在的你有點累了，我想告訴你……', '謝謝你一直以來……', '希望未來的你，依然保有……'];
 const DKEY = 'shiguang-metime-draft';
 const NO_START = '，。、；：？！」』）》〉,.;:?!)%…—';
@@ -91,7 +91,7 @@ function layout(ctx, W, H, o) {
 export function renderMeTime(view, ctxInfo) {
   let st = { step: 'intro', style: 'campus', ratio: '9:16', fontSize: 'm', pos: 'center', dark: false, head: '親愛的自己，我是十年前的你。', body: '', sign: '來自十年前的我', nick: ctxInfo.nickname || '', showNick: false, showDate: true, persist: false };
   let photo = null;
-  try { const d = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (d && d.exp > Date.now()) { Object.assign(st, d.st, { step: 'write', persist: true }); if (!STYLES.some(x => x.key === st.style)) st.style = 'campus'; } else localStorage.removeItem(DKEY); } catch {}
+  try { const d = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (d && d.exp > Date.now()) { Object.assign(st, d.st, { step: 'write', persist: true }); if (!STYLES.some(x => x.key === st.style)) st.style = 'campus'; st.ratio = '9:16'; } else localStorage.removeItem(DKEY); } catch {}
   const save = () => { if (st.persist) localStorage.setItem(DKEY, JSON.stringify({ exp: Date.now() + 24 * 3600e3, st: { ...st, step: undefined } })); };
   const before = e => { if (st.body.trim()) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', before);
@@ -145,7 +145,6 @@ export function renderMeTime(view, ctxInfo) {
           <p class="small">從你的手機選一張照片當背景，只在本機處理，不會上傳。</p><input type="file" accept="image/*" id="mf">
           <div class="row small"><label>縮放 <input type="range" id="zm" min="1" max="2.5" step="0.05" value="${photo?._zoom || 1}"></label><label>左右 <input type="range" id="dx" min="-0.4" max="0.4" step="0.01" value="${photo?._dx || 0}"></label><label>上下 <input type="range" id="dy" min="-0.4" max="0.4" step="0.01" value="${photo?._dy || 0}"></label></div></div>
         <div class="card stack" style="margin-top:10px">
-          <div class="row"><span class="small">比例</span><div class="seg">${Object.keys(RATIOS).map(r => `<button data-r="${r}" class="${st.ratio === r ? 'on' : ''}">${r}</button>`).join('')}</div></div>
           <div class="row"><span class="small">字級</span><div class="seg">${[['s', '小'], ['m', '中'], ['l', '大']].map(([k, t]) => `<button data-f="${k}" class="${st.fontSize === k ? 'on' : ''}">${t}</button>`).join('')}</div>
             <span class="small">位置</span><div class="seg">${[['top', '上'], ['center', '中'], ['bottom', '下']].map(([k, t]) => `<button data-p="${k}" class="${st.pos === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
           <label class="check"><input type="checkbox" id="dk" ${st.dark ? 'checked' : ''}> 背景調暗</label>
@@ -177,7 +176,7 @@ export function renderMeTime(view, ctxInfo) {
   async function render(page = null) {
     try { await document.fonts.load(`500 40px "Noto Serif TC"`); await document.fonts.load(`700 40px "Noto Serif TC"`); } catch {}
     await imgReady;
-    const [W, H] = RATIOS[st.ratio];
+    st.ratio = '9:16'; const [W, H] = RATIOS[st.ratio];
     const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
     const sty = STYLES.find(s => s.key === st.style);
     drawBg(ctx, W, H, st.style, photo, st.dark);
@@ -185,7 +184,7 @@ export function renderMeTime(view, ctxInfo) {
     let L = layout(ctx, W, H, { ...st, body: page ?? st.body });
     if (!L) return { canvas: null };
     ctx.fillStyle = ink; ctx.textBaseline = 'top';
-    let y = sty.zone && st.ratio !== '9:16' ? L.top : st.pos === 'top' ? L.top : st.pos === 'bottom' ? L.bottom - L.total + 160 : L.top + (L.bottom - L.top - L.total) / 2 + 80;
+    let y = sty.zone && st.ratio !== '9:16' ? L.top : st.pos === 'top' ? L.top : st.pos === 'bottom' ? L.bottom - L.total + 160 : L.top + (L.bottom - L.top - L.total) / 2 + (sty.zone ? 30 : 80);
     if (sty.img && !st.dark) { ctx.shadowColor = 'rgba(255,250,240,.95)'; ctx.shadowBlur = 16; }
     ctx.font = `700 ${Math.round(L.size * 1.05)}px ${SERIF}`; ctx.textAlign = 'left';
     for (const l of L.headLines) { ctx.fillText(l, L.pad, y); y += L.lh; }
