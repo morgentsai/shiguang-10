@@ -1,9 +1,9 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612281605';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612281605';
-import { renderMeTime } from './metime.js?v=202612281605';
-import { drawCloud10 } from './cloud10.js?v=202612281605';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612281605';
-import { confetti, countUp } from './fx.js?v=202612281605';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612281612';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612281612';
+import { renderMeTime } from './metime.js?v=202612281612';
+import { drawCloud10 } from './cloud10.js?v=202612281612';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612281612';
+import { confetti, countUp } from './fx.js?v=202612281612';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null;

@@ -1,13 +1,13 @@
 // Me Time：所有內容只在這支手機處理，不上傳、不送出、不記錄。
-import { $, $$, esc, toast } from './util.js?v=202612281605';
+import { $, $$, esc, toast } from './util.js?v=202612281612';
 
 const STYLES = [
-  { key: 'campus', name: '校園時光', ink: '#3A2E25', img: 'bg1' },
-  { key: 'grad', name: '畢業那天', ink: '#2C3440', img: 'bg2' },
-  { key: 'banyan', name: '老樹下', ink: '#3D3122', img: 'bg3' },
-  { key: 'night', name: '月光晚安', ink: '#2E2A3F', img: 'bg4' },
-  { key: 'pond', name: '池畔午後', ink: '#2B3A2F', img: 'bg5' },
-  { key: 'ride', name: '青春出發', ink: '#4A2C2C', img: 'bg6' },
+  { key: 'campus', name: '校園時光', ink: '#3A2E25', zone: [0.2, 0.53], img: 'bg1' },
+  { key: 'grad', name: '畢業那天', ink: '#2C3440', zone: [0.14, 0.68], img: 'bg2' },
+  { key: 'banyan', name: '老樹下', ink: '#3D3122', zone: [0.25, 0.55], img: 'bg3' },
+  { key: 'night', name: '月光晚安', ink: '#2E2A3F', zone: [0.27, 0.69], img: 'bg4' },
+  { key: 'pond', name: '池畔午後', ink: '#2B3A2F', zone: [0.3, 0.67], img: 'bg5' },
+  { key: 'ride', name: '青春出發', ink: '#4A2C2C', zone: [0.17, 0.67], img: 'bg6' },
   { key: 'photo', name: '我的青春', ink: '#fff' },
 ];
 const IMGS = {};
@@ -18,14 +18,15 @@ const DKEY = 'shiguang-metime-draft';
 const NO_START = '，。、；：？！」』）》〉,.;:?!)%…—';
 const SERIF = '"Noto Serif TC","Songti TC",serif';
 
+const illusCut = (W, H) => H / W < 1.1 ? 0.7 : 0.72;
 // 插畫背景：寬度貼齊；比例較矮時保留上下的插畫，從中間空白處接起來
 function drawIllus(ctx, W, H, img) {
   const s = W / img.width, h = img.height * s;
   if (h <= H + 1) { const s2 = Math.max(W / img.width, H / img.height), w2 = img.width * s2, h2 = img.height * s2; ctx.drawImage(img, (W - w2) / 2, H - h2, w2, h2); return; }
   ctx.drawImage(img, 0, H - h, W, h);
-  const topH = Math.round(H * 0.42), c = document.createElement('canvas'); c.width = W; c.height = topH;
+  const topH = Math.round(H * illusCut(W, H)), c = document.createElement('canvas'); c.width = W; c.height = topH;
   const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, h);
-  const m = x.createLinearGradient(0, topH * 0.45, 0, topH); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  const m = x.createLinearGradient(0, topH * 0.88, 0, topH); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
   x.globalCompositeOperation = 'destination-in'; x.fillStyle = m; x.fillRect(0, 0, W, topH);
   ctx.drawImage(c, 0, 0);
 }
@@ -65,8 +66,14 @@ function wrap(ctx, text, maxW) {
 }
 
 function layout(ctx, W, H, o) {
-  const il = STYLES.find(x => x.key === o.style)?.img;
-  const pad = W * 0.1, top = o.ratio === '9:16' ? H * (il ? 0.13 : 0.22) : H * 0.12, bottom = H * (o.ratio === '9:16' ? (il ? 0.74 : 0.86) : 0.88);
+  const z = STYLES.find(x => x.key === o.style)?.zone;
+  let pad = W * 0.1, top = o.ratio === '9:16' ? H * 0.22 : H * 0.12, bottom = H * (o.ratio === '9:16' ? 0.86 : 0.88);
+  if (z) { // 插畫風格：文字只放在圖中間的留白處
+    const h = W / 720 * 1280;
+    if (o.ratio === '9:16') { top = z[0] * H; bottom = z[1] * H; }
+    else { top = Math.min(z[0] * h, H * 0.15); bottom = H * (illusCut(W, H) - 0.1); }
+    pad = W * 0.11;
+  }
   const maxW = W - pad * 2, avail = bottom - top;
   const base = { s: 38, m: 46, l: 54 }[o.fontSize];
   const head = o.head.trim(), sign = o.sign.trim();
@@ -178,12 +185,8 @@ export function renderMeTime(view, ctxInfo) {
     let L = layout(ctx, W, H, { ...st, body: page ?? st.body });
     if (!L) return { canvas: null };
     ctx.fillStyle = ink; ctx.textBaseline = 'top';
-    let y = st.pos === 'top' ? L.top : st.pos === 'bottom' ? L.bottom - L.total + 160 : L.top + (L.bottom - L.top - L.total) / 2 + 80;
-    if (sty.img && !st.dark) {
-      const hh = (L.headLines.length + L.body.length) * L.lh + (L.headLines.length ? L.lh * 0.6 : 0) + L.lh * 1.6;
-      ctx.save(); ctx.fillStyle = 'rgba(255,252,244,.82)'; ctx.shadowColor = 'rgba(60,40,20,.12)'; ctx.shadowBlur = 30;
-      ctx.beginPath(); ctx.roundRect(L.pad - 44, y - 48, W - L.pad * 2 + 88, hh + 70, 36); ctx.fill(); ctx.restore();
-    }
+    let y = sty.zone && st.ratio !== '9:16' ? L.top : st.pos === 'top' ? L.top : st.pos === 'bottom' ? L.bottom - L.total + 160 : L.top + (L.bottom - L.top - L.total) / 2 + 80;
+    if (sty.img && !st.dark) { ctx.shadowColor = 'rgba(255,250,240,.95)'; ctx.shadowBlur = 16; }
     ctx.font = `700 ${Math.round(L.size * 1.05)}px ${SERIF}`; ctx.textAlign = 'left';
     for (const l of L.headLines) { ctx.fillText(l, L.pad, y); y += L.lh; }
     if (L.headLines.length) y += L.lh * 0.6;
@@ -193,10 +196,11 @@ export function renderMeTime(view, ctxInfo) {
     const sign = [st.sign.trim(), st.showNick && st.nick.trim() ? st.nick.trim() : ''].filter(Boolean).join('　');
     if (sign) { ctx.font = `500 ${Math.round(L.size * 0.9)}px ${SERIF}`; ctx.fillText(sign, W - L.pad, y); }
     ctx.textAlign = 'center';
-    if (sty.img && !st.dark) { const fy = H * (st.ratio === '9:16' ? 0.9 : 0.92) - 26, fh = st.showDate ? H * (st.ratio === '9:16' ? 0.03 : 0.035) + 52 : 52; ctx.save(); ctx.fillStyle = 'rgba(255,252,244,.8)'; ctx.beginPath(); ctx.roundRect(W * 0.18, fy, W * 0.64, fh, 26); ctx.fill(); ctx.restore(); }
     ctx.globalAlpha = 0.8;
-    ctx.font = `italic 500 28px ${SERIF}`; ctx.fillText('A Message From My Younger Self', W / 2, H * (st.ratio === '9:16' ? 0.9 : 0.92));
-    if (st.showDate) { ctx.font = `500 24px ${SERIF}`; ctx.fillText(['拾光｜我們的十年', ctxInfo.dateText].filter(Boolean).join('・'), W / 2, H * (st.ratio === '9:16' ? 0.93 : 0.955)); }
+    ctx.font = `italic 500 28px ${SERIF}`; const fy = sty.zone ? y + L.lh * 0.9 : H * (st.ratio === '9:16' ? 0.9 : 0.92);
+    ctx.fillText('A Message From My Younger Self', W / 2, fy);
+    if (st.showDate) { ctx.font = `500 24px ${SERIF}`; ctx.fillText(['拾光｜我們的十年', ctxInfo.dateText].filter(Boolean).join('・'), W / 2, sty.zone ? fy + 36 : H * (st.ratio === '9:16' ? 0.93 : 0.955)); }
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
     return { canvas: c };
   }
