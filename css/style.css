@@ -251,3 +251,13 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .qzs-podium .pd1 .blk{height:4.2em}.qzs-podium .pd2 .blk{height:3em}.qzs-podium .pd3 .blk{height:2.2em}
 .qzs-podium .pd1 .qz-ava{width:6em;height:6em}
 .qzs-end .qzs-title{font-size:2.8em}
+
+/* 大挑戰投影：長選項、照片題 */
+.qzs-opts.long .qzs-opt{font-size:1.35em;padding:.55em .9em;line-height:1.35}
+.qzs-q.has-img{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto auto minmax(0,1fr);column-gap:1.4em}
+.qzs-q.has-img .qzs-qhead,.qzs-q.has-img .qzs-prompt{grid-column:1/-1}
+.qzs-q.has-img .qzs-mid{grid-column:1;grid-row:3;position:relative;min-height:0;justify-content:center}
+.qzs-q.has-img .qzs-img{max-width:100%;max-height:100%;height:100%;object-fit:contain;background:#fff}
+.qzs-q.has-img .qzs-clock{position:absolute;right:-.4em;top:-.6em;font-size:.6em}
+.qzs-q.has-img .qzs-opts{grid-column:2;grid-row:3;grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(0,1fr));gap:.6em;min-height:0;margin:0}
+.qzs-q.has-img .qzs-opt{font-size:1.5em;padding:.3em 1em;min-height:0}

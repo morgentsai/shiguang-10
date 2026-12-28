@@ -1,8 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281229';
-import { $, $$, esc, shuffle } from './util.js?v=202612281229';
-import { avatarSVG } from './avatars.js?v=202612281229';
-import { confetti, countUp } from './fx.js?v=202612281229';
-import { drawCloud10 } from './cloud10.js?v=202612281229';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281233';
+import { $, $$, esc, shuffle } from './util.js?v=202612281233';
+import { avatarSVG } from './avatars.js?v=202612281233';
+import { confetti, countUp } from './fx.js?v=202612281233';
+import { drawCloud10 } from './cloud10.js?v=202612281233';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -124,12 +124,13 @@ function qzLobby(g) {
 }
 function qzQuestion(g, q) {
   const label = q.usage === 'practice' ? '練習題' : `第 ${q.number} / ${g.main_q} 題`;
-  F.innerHTML = `<div class="qzs qzs-q"><div class="qzs-qhead"><span class="qzs-tag">${label}</span>${q.voided ? '<span class="qzs-tag warn">此題作廢</span>' : ''}<span class="qzs-ansct">已作答 <b id="qzsAns">${g.answered}</b> / ${g.players}</span></div>
+  const longOpt = q.options.some(o => [...(o.text || '')].length > 10);
+  F.innerHTML = `<div class="qzs qzs-q${q.image_url ? ' has-img' : ''}"><div class="qzs-qhead"><span class="qzs-tag">${label}</span>${q.voided ? '<span class="qzs-tag warn">此題作廢</span>' : ''}<span class="qzs-ansct">已作答 <b id="qzsAns">${g.answered}</b> / ${g.players}</span></div>
     <div class="qzs-prompt">${esc(q.prompt)}</div>
     <div class="qzs-mid">${q.image_url ? `<img class="qzs-img" src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
       <div class="qzs-clock ${g.status === 'closed' ? 'done' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="qzsRing"/></svg><span id="qzsSec">${g.status === 'closed' ? '0' : ''}</span></div></div>
     ${g.status === 'closed' ? '<div class="qzs-timeup">時間到！</div>' : ''}
-    <div class="qzs-opts n${q.options.length}">${q.options.map((o, i) => `<div class="qzs-opt in" style="--c:${QCOL[i][0]};animation-delay:${.08 * i}s"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div>`).join('')}</div></div>`;
+    <div class="qzs-opts n${q.options.length}${longOpt ? ' long' : ''}">${q.options.map((o, i) => `<div class="qzs-opt in" style="--c:${QCOL[i][0]};animation-delay:${.08 * i}s"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div>`).join('')}</div></div>`;
   if (g.status === 'open' && g.deadline) {
     const ring = $('#qzsRing'), C = 2 * Math.PI * 52; ring.style.strokeDasharray = C;
     const upd = () => { const r = Math.max(0, (Date.parse(g.deadline) - serverNow()) / 1000); ring.style.strokeDashoffset = C * (1 - r / q.seconds);
