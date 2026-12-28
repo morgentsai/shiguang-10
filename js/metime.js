@@ -1,50 +1,40 @@
 // Me Time：所有內容只在這支手機處理，不上傳、不送出、不記錄。
-import { $, $$, esc, toast } from './util.js?v=202612281456';
+import { $, $$, esc, toast } from './util.js?v=202612281605';
 
 const STYLES = [
-  { key: 'youth', name: '青春如昨', ink: '#2B3A2F' },
-  { key: 'letter', name: '時光的信', ink: '#4A3426' },
-  { key: 'sunset', name: '溫柔歲月', ink: '#fff' },
-  { key: 'mount', name: '繼續前行', ink: '#1E2E33' },
-  { key: 'plant', name: '靜靜長大', ink: '#3A3A30' },
+  { key: 'campus', name: '校園時光', ink: '#3A2E25', img: 'bg1' },
+  { key: 'grad', name: '畢業那天', ink: '#2C3440', img: 'bg2' },
+  { key: 'banyan', name: '老樹下', ink: '#3D3122', img: 'bg3' },
+  { key: 'night', name: '月光晚安', ink: '#2E2A3F', img: 'bg4' },
+  { key: 'pond', name: '池畔午後', ink: '#2B3A2F', img: 'bg5' },
+  { key: 'ride', name: '青春出發', ink: '#4A2C2C', img: 'bg6' },
   { key: 'photo', name: '我的青春', ink: '#fff' },
 ];
+const IMGS = {};
+const imgReady = Promise.all(STYLES.filter(s => s.img).map(s => new Promise(res => { const i = new Image(); i.onload = () => { IMGS[s.key] = i; res(); }; i.onerror = res; i.src = `img/metime/${s.img}.jpg`; })));
 const RATIOS = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080] };
 const IDEAS = ['看見現在的你，我最想稱讚你的是……', '原來這十年，我們真的做到了……', '有一件事，希望你永遠不要忘記……', '如果現在的你有點累了，我想告訴你……', '謝謝你一直以來……', '希望未來的你，依然保有……'];
 const DKEY = 'shiguang-metime-draft';
 const NO_START = '，。、；：？！」』）》〉,.;:?!)%…—';
 const SERIF = '"Noto Serif TC","Songti TC",serif';
 
+// 插畫背景：寬度貼齊；比例較矮時保留上下的插畫，從中間空白處接起來
+function drawIllus(ctx, W, H, img) {
+  const s = W / img.width, h = img.height * s;
+  if (h <= H + 1) { const s2 = Math.max(W / img.width, H / img.height), w2 = img.width * s2, h2 = img.height * s2; ctx.drawImage(img, (W - w2) / 2, H - h2, w2, h2); return; }
+  ctx.drawImage(img, 0, H - h, W, h);
+  const topH = Math.round(H * 0.42), c = document.createElement('canvas'); c.width = W; c.height = topH;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, h);
+  const m = x.createLinearGradient(0, topH * 0.45, 0, topH); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  x.globalCompositeOperation = 'destination-in'; x.fillStyle = m; x.fillRect(0, 0, W, topH);
+  ctx.drawImage(c, 0, 0);
+}
 function drawBg(ctx, W, H, style, photo, dark) {
   const g = (stops, x1 = 0, y1 = 0, x2 = 0, y2 = H) => { const gr = ctx.createLinearGradient(x1, y1, x2, y2); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
   ctx.save();
-  if (style === 'youth') {
-    ctx.fillStyle = g([[0, '#F6EBC8'], [0.55, '#E9EFD7'], [1, '#CFE0C6']]); ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = 0.18; ctx.fillStyle = '#4E7A4A';
-    for (let i = 0; i < 26; i++) { const x = (i * 197) % W, y = (i * 131) % (H * 0.5); ctx.beginPath(); ctx.ellipse(x, y, 90 + (i % 5) * 30, 50 + (i % 3) * 20, i, 0, Math.PI * 2); ctx.fill(); }
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#FFF7D6'; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.12, W * 0.12, 0, Math.PI * 2); ctx.fill();
-  } else if (style === 'letter') {
-    ctx.fillStyle = '#F7F0E1'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(160,120,80,.18)'; ctx.lineWidth = 2;
-    for (let y = H * 0.2; y < H * 0.9; y += 64) { ctx.beginPath(); ctx.moveTo(W * 0.08, y); ctx.lineTo(W * 0.92, y); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(162,70,41,.55)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(W * 0.82, H * 0.1, 70, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = `700 26px ${SERIF}`; ctx.fillStyle = 'rgba(162,70,41,.6)'; ctx.textAlign = 'center'; ctx.fillText('拾光', W * 0.82, H * 0.1 + 9);
-  } else if (style === 'sunset') {
-    ctx.fillStyle = g([[0, '#F3A26B'], [0.45, '#E9785A'], [0.62, '#B35B5E'], [1, '#3D4E75']]); ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,230,180,.75)'; ctx.beginPath(); ctx.arc(W / 2, H * 0.6, W * 0.2, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = 'rgba(40,55,95,.55)'; ctx.fillRect(0, H * 0.6, W, H * 0.4);
-    ctx.strokeStyle = 'rgba(255,220,180,.35)'; ctx.lineWidth = 3; for (let i = 1; i < 9; i++) { ctx.beginPath(); ctx.moveTo(W * 0.3 + i * 8, H * 0.6 + i * 34); ctx.lineTo(W * 0.7 - i * 8, H * 0.6 + i * 34); ctx.stroke(); }
-  } else if (style === 'mount') {
-    ctx.fillStyle = g([[0, '#E7EEF0'], [1, '#C6D6DA']]); ctx.fillRect(0, 0, W, H);
-    const ridge = (y, amp, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, y + Math.sin(x / 140 + amp) * 50 + Math.sin(x / 47) * 18); ctx.lineTo(W, H); ctx.fill(); };
-    ridge(H * 0.62, 1, 'rgba(120,150,160,.45)'); ridge(H * 0.72, 3, 'rgba(70,100,110,.55)'); ridge(H * 0.82, 5, 'rgba(40,65,72,.7)');
-    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(W * 0.5, H); ctx.quadraticCurveTo(W * 0.42, H * 0.9, W * 0.52, H * 0.84); ctx.stroke();
-  } else if (style === 'plant') {
-    ctx.fillStyle = '#FBF6EB'; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(80,100,70,.35)'; ctx.fillStyle = 'rgba(80,100,70,.18)'; ctx.lineWidth = 4;
-    const stem = (x, y, h, d) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + d * 40, y - h / 2, x + d * 10, y - h); ctx.stroke(); for (let i = 1; i < 6; i++) { const yy = y - (h * i) / 6; ctx.beginPath(); ctx.ellipse(x + d * 20 + (i % 2 ? 30 : -30), yy, 34, 14, (i % 2 ? -0.6 : 0.6), 0, Math.PI * 2); ctx.fill(); } };
-    stem(W * 0.12, H, H * 0.35, 1); stem(W * 0.9, H, H * 0.28, -1);
-  } else if (style === 'photo') {
+  if (IMGS[style]) drawIllus(ctx, W, H, IMGS[style]);
+  else if (style !== 'photo') { ctx.fillStyle = '#F7F0E1'; ctx.fillRect(0, 0, W, H); }
+  if (style === 'photo') {
     ctx.fillStyle = '#333'; ctx.fillRect(0, 0, W, H);
     if (photo) {
       const s = Math.max(W / photo.width, H / photo.height) * (photo._zoom || 1);
@@ -75,7 +65,8 @@ function wrap(ctx, text, maxW) {
 }
 
 function layout(ctx, W, H, o) {
-  const pad = W * 0.1, top = o.ratio === '9:16' ? H * 0.22 : H * 0.12, bottom = H * (o.ratio === '9:16' ? 0.86 : 0.88);
+  const il = STYLES.find(x => x.key === o.style)?.img;
+  const pad = W * 0.1, top = o.ratio === '9:16' ? H * (il ? 0.13 : 0.22) : H * 0.12, bottom = H * (o.ratio === '9:16' ? (il ? 0.74 : 0.86) : 0.88);
   const maxW = W - pad * 2, avail = bottom - top;
   const base = { s: 38, m: 46, l: 54 }[o.fontSize];
   const head = o.head.trim(), sign = o.sign.trim();
@@ -91,9 +82,9 @@ function layout(ctx, W, H, o) {
 }
 
 export function renderMeTime(view, ctxInfo) {
-  let st = { step: 'intro', style: 'letter', ratio: '9:16', fontSize: 'm', pos: 'center', dark: false, head: '親愛的自己，我是十年前的你。', body: '', sign: '來自十年前的我', nick: ctxInfo.nickname || '', showNick: false, showDate: true, persist: false };
+  let st = { step: 'intro', style: 'campus', ratio: '9:16', fontSize: 'm', pos: 'center', dark: false, head: '親愛的自己，我是十年前的你。', body: '', sign: '來自十年前的我', nick: ctxInfo.nickname || '', showNick: false, showDate: true, persist: false };
   let photo = null;
-  try { const d = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (d && d.exp > Date.now()) Object.assign(st, d.st, { step: 'write', persist: true }); else localStorage.removeItem(DKEY); } catch {}
+  try { const d = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (d && d.exp > Date.now()) { Object.assign(st, d.st, { step: 'write', persist: true }); if (!STYLES.some(x => x.key === st.style)) st.style = 'campus'; } else localStorage.removeItem(DKEY); } catch {}
   const save = () => { if (st.persist) localStorage.setItem(DKEY, JSON.stringify({ exp: Date.now() + 24 * 3600e3, st: { ...st, step: undefined } })); };
   const before = e => { if (st.body.trim()) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', before);
@@ -142,7 +133,7 @@ export function renderMeTime(view, ctxInfo) {
     }
     if (st.step === 'style') {
       view.innerHTML = `<h1>挑選風格</h1>
-        <div class="styles">${STYLES.map(s => `<button data-s="${s.key}" class="${st.style === s.key ? 'on' : ''}"><canvas width="180" height="240" data-th="${s.key}"></canvas><span class="small">${s.name}</span></button>`).join('')}</div>
+        <div class="styles">${STYLES.map(s => `<button data-s="${s.key}" class="${st.style === s.key ? 'on' : ''}"><canvas width="180" height="320" data-th="${s.key}"></canvas><span class="small">${s.name}</span></button>`).join('')}</div>
         <div id="photoBox" class="card stack ${st.style === 'photo' ? '' : 'hidden'}" style="margin-top:10px">
           <p class="small">從你的手機選一張照片當背景，只在本機處理，不會上傳。</p><input type="file" accept="image/*" id="mf">
           <div class="row small"><label>縮放 <input type="range" id="zm" min="1" max="2.5" step="0.05" value="${photo?._zoom || 1}"></label><label>左右 <input type="range" id="dx" min="-0.4" max="0.4" step="0.01" value="${photo?._dx || 0}"></label><label>上下 <input type="range" id="dy" min="-0.4" max="0.4" step="0.01" value="${photo?._dy || 0}"></label></div></div>
@@ -157,7 +148,8 @@ export function renderMeTime(view, ctxInfo) {
         <p class="small muted center" id="pvmsg"></p>
         <div class="row" style="margin-top:12px"><button class="ghost" id="back">← 重新編輯</button><button id="dl" class="warm grow">下載紀念卡</button></div>
         <div id="dlmore"></div>`;
-      $$('[data-th]').forEach(c => { const x = c.getContext('2d'); drawBg(x, 180, 240, c.dataset.th, photo, false); if (c.dataset.th === 'photo' && !photo) { x.fillStyle = '#fff'; x.font = '16px sans-serif'; x.textAlign = 'center'; x.fillText('選自己的照片', 90, 125); } });
+      const thumbs = () => $$('[data-th]').forEach(c => { const x = c.getContext('2d'); drawBg(x, 180, 320, c.dataset.th, photo, false); if (c.dataset.th === 'photo' && !photo) { x.fillStyle = '#fff'; x.font = '16px sans-serif'; x.textAlign = 'center'; x.fillText('選自己的照片', 90, 165); } });
+      thumbs(); imgReady.then(thumbs);
       $$('[data-s]').forEach(b => b.onclick = () => { st.style = b.dataset.s; save(); draw(); });
       $$('[data-r]').forEach(b => b.onclick = () => { st.ratio = b.dataset.r; save(); draw(); });
       $$('[data-f]').forEach(b => b.onclick = () => { st.fontSize = b.dataset.f; save(); draw(); });
@@ -177,6 +169,7 @@ export function renderMeTime(view, ctxInfo) {
   }
   async function render(page = null) {
     try { await document.fonts.load(`500 40px "Noto Serif TC"`); await document.fonts.load(`700 40px "Noto Serif TC"`); } catch {}
+    await imgReady;
     const [W, H] = RATIOS[st.ratio];
     const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');
     const sty = STYLES.find(s => s.key === st.style);
@@ -186,6 +179,11 @@ export function renderMeTime(view, ctxInfo) {
     if (!L) return { canvas: null };
     ctx.fillStyle = ink; ctx.textBaseline = 'top';
     let y = st.pos === 'top' ? L.top : st.pos === 'bottom' ? L.bottom - L.total + 160 : L.top + (L.bottom - L.top - L.total) / 2 + 80;
+    if (sty.img && !st.dark) {
+      const hh = (L.headLines.length + L.body.length) * L.lh + (L.headLines.length ? L.lh * 0.6 : 0) + L.lh * 1.6;
+      ctx.save(); ctx.fillStyle = 'rgba(255,252,244,.82)'; ctx.shadowColor = 'rgba(60,40,20,.12)'; ctx.shadowBlur = 30;
+      ctx.beginPath(); ctx.roundRect(L.pad - 44, y - 48, W - L.pad * 2 + 88, hh + 70, 36); ctx.fill(); ctx.restore();
+    }
     ctx.font = `700 ${Math.round(L.size * 1.05)}px ${SERIF}`; ctx.textAlign = 'left';
     for (const l of L.headLines) { ctx.fillText(l, L.pad, y); y += L.lh; }
     if (L.headLines.length) y += L.lh * 0.6;
@@ -194,7 +192,9 @@ export function renderMeTime(view, ctxInfo) {
     y += L.lh * 0.6; ctx.textAlign = 'right';
     const sign = [st.sign.trim(), st.showNick && st.nick.trim() ? st.nick.trim() : ''].filter(Boolean).join('　');
     if (sign) { ctx.font = `500 ${Math.round(L.size * 0.9)}px ${SERIF}`; ctx.fillText(sign, W - L.pad, y); }
-    ctx.textAlign = 'center'; ctx.globalAlpha = 0.8;
+    ctx.textAlign = 'center';
+    if (sty.img && !st.dark) { const fy = H * (st.ratio === '9:16' ? 0.9 : 0.92) - 26, fh = st.showDate ? H * (st.ratio === '9:16' ? 0.03 : 0.035) + 52 : 52; ctx.save(); ctx.fillStyle = 'rgba(255,252,244,.8)'; ctx.beginPath(); ctx.roundRect(W * 0.18, fy, W * 0.64, fh, 26); ctx.fill(); ctx.restore(); }
+    ctx.globalAlpha = 0.8;
     ctx.font = `italic 500 28px ${SERIF}`; ctx.fillText('A Message From My Younger Self', W / 2, H * (st.ratio === '9:16' ? 0.9 : 0.92));
     if (st.showDate) { ctx.font = `500 24px ${SERIF}`; ctx.fillText(['拾光｜我們的十年', ctxInfo.dateText].filter(Boolean).join('・'), W / 2, H * (st.ratio === '9:16' ? 0.93 : 0.955)); }
     ctx.globalAlpha = 1;
