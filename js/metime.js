@@ -1,5 +1,5 @@
 // Me Time：所有內容只在這支手機處理，不上傳、不送出、不記錄。
-import { $, $$, esc, toast } from './util.js?v=202612270842';
+import { $, $$, esc, toast } from './util.js?v=202612281229';
 
 const STYLES = [
   { key: 'youth', name: '青春如昨', ink: '#2B3A2F' },
