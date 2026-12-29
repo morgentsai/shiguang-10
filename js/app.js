@@ -1,9 +1,9 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290630';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290630';
-import { renderMeTime } from './metime.js?v=202612290630';
-import { drawCloud10 } from './cloud10.js?v=202612290630';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290630';
-import { confetti, countUp } from './fx.js?v=202612290630';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290639';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290639';
+import { renderMeTime } from './metime.js?v=202612290639';
+import { drawCloud10 } from './cloud10.js?v=202612290639';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290639';
+import { confetti, countUp } from './fx.js?v=202612290639';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -644,7 +644,7 @@ function popBingo() {
 /* ---------- 拾光回憶大挑戰 ---------- */
 const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#26890C', '■']];
 function renderQuiz() {
-  let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null;
+  let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null, failed = null, lost = '';
   view.innerHTML = `<div id="qbody" class="qz"><p class="muted">載入中…</p></div>`;
   let seq = 0;
   async function load(quiet = false) {
@@ -655,11 +655,14 @@ function renderQuiz() {
   // 記住「哪一題」選了什麼，漏掉一次揭曉通知時，下一題才不會誤顯示成已作答
   const qid = () => st ? st.id + '|' + st.idx : '';
   const chosen = () => st?.my_answer?.choice || (myChoice?.q === qid() ? myChoice.c : '');
+  // 伺服器確認收到才算「已鎖定」；送出中、送出失敗都要讓玩家看得到
+  const confirmed = () => !!st?.my_answer || (myChoice?.q === qid() && myChoice.ok);
+  const failMsg = () => failed?.q === qid() ? failed.text : '';
   const box = () => $('#qbody');
   function sceneKey() {
     if (!st) return 'none';
     if (!st.joined || editing) return 'join';
-    return [st.status, st.idx, st.status === 'open' ? chosen() + (st.can_answer ? 'c' : '') : '', st.paused ? 'p' : ''].join('|');
+    return [st.status, st.idx, st.status === 'open' ? chosen() + (chosen() ? (confirmed() ? '!' : '?') : failMsg()) + (st.can_answer ? 'c' : '') : '', st.paused ? 'p' : ''].join('|');
   }
   function draw() {
     const b = box(); if (!b) return;
@@ -725,6 +728,10 @@ function renderQuiz() {
     const my = chosen();
     if (my) {
       const i = q.options.findIndex(o => o.id === my);
+      if (!confirmed()) {
+        b.innerHTML = head(q) + `<div class="qz-locked qz-sending" role="status" style="--c:${QCOL[i]?.[0] || '#333'}"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><h2>送出中…</h2><p>${esc(q.options[i]?.text || '')}</p><p class="small" id="qzSlow"></p></div>`;
+        return;
+      }
       b.innerHTML = head(q) + `<div class="qz-locked" style="--c:${QCOL[i]?.[0] || '#333'}"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><h2>答案已鎖定！</h2><p>${esc(q.options[i]?.text || '')}</p><p class="small">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p></div>`;
       return;
     }
@@ -732,14 +739,34 @@ function renderQuiz() {
     b.innerHTML = head(q) + `<div class="qz-q">${q.voided ? '<span class="pill later">此題作廢</span>' : ''}<h2>${esc(q.prompt)}</h2>
         ${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
         <div class="qz-timer"><i id="qzBar" style="width:${(remain / q.seconds) * 100}%"></i><span id="qzSec">${st.paused ? '⏸' : Math.ceil(remain)}</span></div></div>
+      ${failMsg() ? `<div class="qz-fail" role="alert">⚠️ ${esc(failMsg())}</div>` : ''}
       ${st.can_answer ? `<div class="qz-opts n${q.options.length}">${q.options.map((o, i) => `<button data-o="${esc(o.id)}" style="--c:${QCOL[i][0]}"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`
         : `<div class="qz-card center muted">${remain <= 0 ? '時間到！看大螢幕，答案馬上揭曉。' : st.paused ? '主持人暫停中，請稍等。' : '你是中途加入的，從下一題開始作答。'}</div>`}
       <p class="center small muted">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p>`;
     $$('[data-o]', b).forEach(x => x.onclick = async () => {
-      if (sending) return; sending = true; const c = x.dataset.o; myChoice = { q: qid(), c }; navigator.vibrate?.(30); draw();
-      const send = () => rpc('quiz_answer4', P({ p_choice: c, p_qkey: q.qkey }));   // 帶題號，延遲的答案不會算到下一題
-      try { await send().catch(e => { if (/網路不穩/.test(errMsg(e))) return send(); throw e; }); } catch (e) { myChoice = null; toast(errMsg(e), 'err'); }
-      sending = false; load();
+      if (sending) return; sending = true;
+      const c = x.dataset.o, key = qid(), end = Date.parse(st.deadline) + 12000;
+      myChoice = { q: key, c, ok: false }; failed = null; navigator.vibrate?.(30); draw();
+      const slow = setTimeout(() => { const el = $('#qzSlow'); if (el) el.textContent = '網路比較慢，正在自動重送，請不要離開這個畫面。'; }, 3500);
+      let err = null;
+      for (let n = 0; n < 3; n++) {
+        // 帶題號，延遲的答案不會算到下一題；重送同一題只會算一次
+        try { await rpc('quiz_answer4', P({ p_choice: c, p_qkey: q.qkey }), 6000); err = null; break; }
+        catch (e) { err = e; }
+        if (!/網路不穩/.test(errMsg(err)) || qid() !== key || st.status !== 'open' || serverNow() > end) break;
+        await new Promise(res => setTimeout(res, 600));
+        if (qid() === key && st.my_answer) { err = null; break; }   // 其實已經收到了，不用再送
+      }
+      clearTimeout(slow); sending = false;
+      if (!err) { if (myChoice?.q === key) myChoice.ok = true; }
+      else {
+        if (myChoice?.q === key) myChoice = null;
+        lost = key;
+        const late = serverNow() > Date.parse(st?.deadline || 0) || /TOO_LATE|NOT_OPEN/.test(err.message);
+        failed = { q: key, text: late ? '答案沒有送出成功，這題的時間已經到了。' : /PAUSED/.test(err.message) ? '主持人暫停中，答案沒有送出。恢復後請再按一次。' : '送出失敗，請再按一次答案。' };
+        if (qid() === key) navigator.vibrate?.([80, 60, 80]);
+      }
+      draw(); load(true);
     });
   }
   function drawReveal(b, q) {
@@ -750,7 +777,7 @@ function renderQuiz() {
     const ci = q.options.findIndex(o => o.id === q.correct);
     b.innerHTML = head(q) + `<div class="qz-result ${a ? (ok ? 'ok' : 'no') : 'none'}">
         <div class="qz-big">${a ? (ok ? '🎉' : '💪') : '⌛'}</div>
-        <h2>${a ? (ok ? '答對了！' : '差一點！') : '這題沒有作答'}</h2>
+        <h2>${a ? (ok ? '答對了！' : '差一點！') : lost === qid() ? '答案沒有送到' : '這題沒有作答'}</h2>${!a && lost === qid() ? '<p>剛才網路不穩，這題沒有收到你的答案。請跟主持人說一聲。</p>' : ''}
         ${ok && !practice ? `<div class="qz-plus">+<span id="qzPts">0</span></div>` : ''}
         ${practice ? '<p>練習題不計分，正式開始後就要搶快囉！</p>' : `<p class="qz-rank">${st.my_rank ? `目前第 <b>${st.my_rank}</b> 名` : ''}${move > 0 ? ` <span class="up">▲ ${move}</span>` : move < 0 ? ` <span class="down">▼ ${-move}</span>` : ''}</p>`}
       </div>
@@ -807,7 +834,8 @@ function renderCloud() {
     box.innerHTML = `<div class="card stack">
       <p style="font-family:var(--serif);font-size:1.15rem">${esc(st.question)}</p>
       ${st.locked ? `<p>${st.mine ? `你留下的詞：<b>${esc(st.mine)}</b>` : '這一輪已截止。'}</p>` : ro ? '' : `
-      <form id="cf" class="row"><input id="cw" maxlength="8" class="grow" placeholder="一個詞（1–8 字）" value="${esc(st.mine || '')}" aria-label="你的詞"><button>${st.mine ? '修改' : '送出'}</button></form>
+      <form id="cf" class="row"><input id="cw" class="grow" aria-describedby="cwn" placeholder="一個詞（1–8 字）" value="${esc(st.mine || '')}" aria-label="你的詞"><button>${st.mine ? '修改' : '送出'}</button></form>
+      <p class="small muted" id="cwn" role="status"></p>
       <div class="topics">${sugg.map(s => `<button type="button" data-s="${s}" class="small">${s}</button>`).join('')}</div>
       <p class="small muted">你的詞會匿名用於投影、海報與電子紀念冊，不會顯示名字。截止前都可以修改。</p>
       ${st.mine ? `<p class="small">目前的詞：<b>${esc(st.mine)}</b>　<button type="button" class="small ghost" id="cdel">撤回</button></p>` : ''}`}
@@ -816,8 +844,23 @@ function renderCloud() {
     ${st.revealed ? `<div class="cloudbox" style="margin-top:12px"><canvas id="cv" width="1080" height="1350" aria-label="數字 10 文字雲"></canvas></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button id="cdl">下載紀念海報（4:5 PNG）</button></div>
       <details class="small"><summary>文字清單</summary><p>${st.words.map(w => `${esc(w.w)} ×${w.n}`).join('、')}</p></details>` : `<p class="small muted center">文字雲會在活動最後一起揭曉。</p>`}`;
-    $('#cf') && ($('#cf').onsubmit = async e => { e.preventDefault(); try { await rpc('cloud_submit', P({ p_word: $('#cw').value })); toast('已收到你的詞'); load(); } catch (err) { toast(errMsg(err), 'err'); } });
-    $$('[data-s]', box).forEach(b => b.onclick = () => { $('#cw').value = b.dataset.s; $('#cw').focus(); });
+    // 超過 8 個字不截斷，直接提醒並擋下（算法和伺服器一致）
+    const MAX = 8, clen = () => [...$('#cw').value.normalize('NFKC').trim().replace(/\s+/g, ' ')].length;
+    const count = () => {
+      const n = clen(), over = n > MAX, el = $('#cwn');
+      el.textContent = over ? `最多 ${MAX} 個字，現在有 ${n} 個字，請刪掉 ${n - MAX} 個字再送出。` : `${n} / ${MAX} 個字`;
+      el.classList.toggle('over', over); $('#cw').setAttribute('aria-invalid', over); $('#cf button').disabled = over;
+    };
+    if ($('#cf')) {
+      $('#cw').oninput = count; count();
+      $('#cf').onsubmit = async e => {
+        e.preventDefault(); const n = clen();
+        if (!n) return toast('先寫一個詞吧', 'err');
+        if (n > MAX) { count(); return toast(`最多 ${MAX} 個字，請再縮短一點`, 'err'); }
+        try { const r = await rpc('cloud_submit', P({ p_word: $('#cw').value })); toast(`已收到你的詞：${r?.word || ''}`); load(); } catch (err) { toast(errMsg(err), 'err'); }
+      };
+    }
+    $$('[data-s]', box).forEach(b => b.onclick = () => { $('#cw').value = b.dataset.s; count(); $('#cw').focus(); });
     $('#cdel') && ($('#cdel').onclick = async () => { try { await rpc('cloud_withdraw', P()); load(); } catch (e) { toast(errMsg(e), 'err'); } });
     if (st.revealed) {
       const c = $('#cv'); drawCloud10(c, st.words, { seed: st.seed, title: ev.name, footer: ev.date_text });
