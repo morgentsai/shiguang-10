@@ -1,8 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290808';
-import { $, $$, esc, shuffle } from './util.js?v=202612290808';
-import { avatarSVG } from './avatars.js?v=202612290808';
-import { confetti, countUp } from './fx.js?v=202612290808';
-import { drawCloud10 } from './cloud10.js?v=202612290808';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290838';
+import { $, $$, esc, shuffle } from './util.js?v=202612290838';
+import { avatarSVG } from './avatars.js?v=202612290838';
+import { confetti, countUp } from './fx.js?v=202612290838';
+import { drawCloud10 } from './cloud10.js?v=202612290838';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -127,7 +127,7 @@ function quizPatch(g) {
 function qzLobby(g) {
   qzSeen = new Set();
   F.innerHTML = `<div class="qzs qzs-lobby"><div class="qzs-top"><div><div class="qzs-en">Ten Years, Still Us.</div><h1 class="qzs-title">拾光回憶大挑戰</h1>
-      <p class="qzs-sub">手機掃碼 → 點「拾光回憶大挑戰」→ 取暱稱、選角色</p></div>
+      <p class="qzs-sub">手機掃碼 → 點「拾光回憶大挑戰」→ 確認暱稱就能加入</p></div>
       <div class="qzs-join"><div class="s-qr">${qr(playerUrl)}</div></div></div>
     <div class="qzs-countbar"><span class="qzs-count"><b id="qzsPlayers">${g.players}</b> 位玩家</span><span class="qzs-hint">答對又越快，分數越高</span></div>
     <div class="qzs-roster" id="qzsRoster"></div></div>`;

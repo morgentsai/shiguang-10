@@ -1,10 +1,10 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290808';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290808';
-import { renderMeTime } from './metime.js?v=202612290808';
-import { drawCloud10 } from './cloud10.js?v=202612290808';
-import { avatar, avatarSVG } from './avatars.js?v=202612290808';
-import { confetti, countUp } from './fx.js?v=202612290808';
-import { playGacha } from './gacha.js?v=202612290808';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290838';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290838';
+import { renderMeTime } from './metime.js?v=202612290838';
+import { drawCloud10 } from './cloud10.js?v=202612290838';
+import { avatar, avatarSVG } from './avatars.js?v=202612290838';
+import { confetti, countUp } from './fx.js?v=202612290838';
+import { playGacha } from './gacha.js?v=202612290838';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -663,7 +663,7 @@ function popBingo() {
 /* ---------- 拾光回憶大挑戰 ---------- */
 const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#26890C', '■']];
 function renderQuiz() {
-  let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null, failed = null, lost = '';
+  let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null, failed = null, lost = '', shownAt = '';
   view.innerHTML = `<div id="qbody" class="qz"><p class="muted">載入中…</p></div>`;
   let seq = 0;
   async function load(quiet = false) {
@@ -688,6 +688,7 @@ function renderQuiz() {
     const k = sceneKey();
     if (k === scene) return patch();
     scene = k;
+    const at = st ? st.status + st.idx : ''; if (at !== shownAt) { shownAt = at; window.scrollTo(0, 0); }   // 換題、揭曉、頒獎時回到最上面
     if (!st) { b.innerHTML = `<div class="qz-card center"><div class="qz-big">⏳</div><h2>挑戰還沒開始</h2><p class="muted">主持人開場後這裡會自動更新。</p></div>`; return; }
     if (!st.joined || editing) return drawJoin(b);
     const q = st.question;
