@@ -10,8 +10,10 @@ create table if not exists member_chars(
 );
 alter table member_chars enable row level security;
 
--- 角色總數，要和 js/chars.js 的名冊一致
-create or replace function _gacha_total() returns int language sql immutable as $$ select 84 $$;
+-- 角色名冊要和 js/chars.js 一致：48 種動物 × 2 色，gN 和 g(N+48) 是同一種動物
+create or replace function _gacha_kinds() returns int language sql immutable as $$ select 48 $$;
+create or replace function _gacha_total() returns int language sql immutable as $$ select 96 $$;
+create or replace function _gacha_kind(c text) returns int language sql immutable set search_path=public as $$ select (substr(c,2)::int - 1) % _gacha_kinds() $$;
 
 create or replace function gacha_me(p_code text, p_token text) returns jsonb language plpgsql security definer set search_path=public,extensions as $$
 declare m members := _member(p_code,p_token);
@@ -28,7 +30,9 @@ begin
   if cur.member_id is null or p_new then
     select x into c from (select 'g'||i x from generate_series(1,_gacha_total()) i) t
       where not exists(select 1 from member_chars mc where mc.event_id=m.event_id and mc.code=x)
-      order by (x = any(coalesce(cur.seen,'{}'))), random() limit 1;
+      -- 先抽還沒有人有的動物種類（48 人以內每人種類都不同），再避開自己抽過的
+      order by exists(select 1 from member_chars mk where mk.event_id=m.event_id and _gacha_kind(mk.code)=_gacha_kind(x)),
+               (x = any(coalesce(cur.seen,'{}'))), random() limit 1;
     if c is null then perform _err('GACHA_EMPTY'); end if;
     insert into member_chars(member_id,event_id,code) values(m.id,m.event_id,c)
       on conflict(member_id) do update set code=excluded.code, seen=array_append(member_chars.seen,member_chars.code), rolls=member_chars.rolls+1, updated_at=now();
@@ -53,5 +57,5 @@ begin
   perform _bump(m.event_id,'quiz_join');
 end $$;
 
-revoke all on function _gacha_total() from public, anon, authenticated;
+revoke all on function _gacha_total(), _gacha_kinds(), _gacha_kind(text) from public, anon, authenticated;
 grant execute on function gacha_me(text,text), gacha_draw(text,text,boolean), quiz_join3(text,text,text) to anon, authenticated;
