@@ -1,9 +1,9 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290331';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290331';
-import { renderMeTime } from './metime.js?v=202612290331';
-import { drawCloud10 } from './cloud10.js?v=202612290331';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290331';
-import { confetti, countUp } from './fx.js?v=202612290331';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290524';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290524';
+import { renderMeTime } from './metime.js?v=202612290524';
+import { drawCloud10 } from './cloud10.js?v=202612290524';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290524';
+import { confetti, countUp } from './fx.js?v=202612290524';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -151,7 +151,9 @@ function renderWall() {
    <div class="tabs big-tabs"><button data-t="wall" class="on">故事牆</button>${ro ? '' : '<button data-t="write">＋投稿故事</button>'}</div><div id="wbody"></div>`;
   const setTab = t => { tab = t; $$('.tabs.big-tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); draw(); };
   $$('.tabs.big-tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
-  let seq = 0, lastSig = '';
+  let seq = 0, lastSig = '', loaded = false;
+  const wbody = $('#wbody'); wbody.innerHTML = '<p class="muted">載入中…</p>';
+  const editQ = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
   async function load(quiet = false) {
     const n = ++seq;
     try {
@@ -159,10 +161,16 @@ function renderWall() {
       if (n !== seq) return;
       const sig = JSON.stringify(r);
       // 背景更新：內容沒變、已切到投稿頁、或正在選篩選時都不重畫
-      if (quiet && (sig === lastSig || tab !== 'wall' || document.activeElement?.matches('#wf,#ws'))) return;
+      if (quiet && loaded && (sig === lastSig || tab !== 'wall' || document.activeElement?.matches('#wf,#ws'))) return;
       lastSig = sig; [qs, posts, mine] = r;
-      syncMine(); draw();
-    } catch (e) { if (!quiet) toast(errMsg(e), 'err'); }
+      syncMine();
+      const first = !loaded; loaded = true;
+      if (first && editQ && mine.some(x => x.id === editQ)) { editPost(editQ); return setTab('write'); }
+      draw();
+    } catch (e) {
+      if (!quiet) toast(errMsg(e), 'err');
+      if (!loaded && n === seq) setTimeout(() => { if (!loaded && wbody.isConnected) load(true); }, 3000);   // 第一次就失敗：自動再試
+    }
   }
   const isFree = q => !!q?.free;
   const qById = id => qs.find(q => q.id === id);
@@ -190,6 +198,7 @@ function renderWall() {
   function qTitle(id) { return qs.find(q => q.id === id)?.title || ''; }
   function draw() {
     const box = $('#wbody'); if (!box) return;
+    if (!loaded) { box.innerHTML = '<p class="muted">載入中…</p>'; return; }   // 還沒讀到題目，不要誤顯示「沒有開放的題目」
     if (tab === 'write') return drawCompose(box);
     let list = posts.filter(p => !filter || (filter === '__photo' ? !!p.thumb : filter === '__mine' ? p.mine : p.question_id === filter));
     if (sort === 'random') list = list.map(p => [p, Math.sin(seed * 9999 + p.id.charCodeAt(0) * 31 + p.id.charCodeAt(5))]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
@@ -357,10 +366,9 @@ function renderWall() {
       curFree = null; saveLocal(); await load();
     }
   }
-  const editQ = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
-  load().then(() => { if (editQ && mine.some(x => x.id === editQ)) { editPost(editQ); setTab('write'); } });
+  load();
   const ask = gate(() => load(true), 4000, 1500);
-  return onPulse(t => { if (['wall', '*', 'tick'].includes(t) && tab === 'wall') ask(); });
+  return onPulse(t => { if (['wall', '*', 'tick'].includes(t) && (tab === 'wall' || !loaded)) ask(); });
 }
 
 function openPhoto(src, alt) {
@@ -729,7 +737,7 @@ function renderQuiz() {
       <p class="center small muted">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p>`;
     $$('[data-o]', b).forEach(x => x.onclick = async () => {
       if (sending) return; sending = true; const c = x.dataset.o; myChoice = { q: qid(), c }; navigator.vibrate?.(30); draw();
-      const send = () => rpc('quiz_answer3', P({ p_choice: c }));
+      const send = () => rpc('quiz_answer4', P({ p_choice: c, p_qkey: q.qkey }));   // 帶題號，延遲的答案不會算到下一題
       try { await send().catch(e => { if (/網路不穩/.test(errMsg(e))) return send(); throw e; }); } catch (e) { myChoice = null; toast(errMsg(e), 'err'); }
       sending = false; load();
     });
@@ -827,7 +835,7 @@ function renderMy() {
   const ST = { pending: '待審', approved: '已通過', rejected: '未通過', removed: '已下架' };
   async function load() {
     let d, qs;
-    try { [d, qs] = await Promise.all([rpc('my_summary', P()), rpc('wall_questions_list', { p_code: EVENT })]); } catch (e) { toast(errMsg(e), 'err'); return; }
+    try { [d, qs] = await Promise.all([rpc('my_summary', P()), rpc('wall_questions_list', { p_code: EVENT })]); } catch (e) { toast(errMsg(e), 'err'); const b0 = $('#mbody'); if (b0 && !$('#logout')) setTimeout(() => { if (b0.isConnected && !$('#logout')) load(); }, 3000); return; }
     const qt = id => qs.find(q => q.id === id)?.title || '';
     if (!$('#mbody')) return;
     const b = d.bingo, q = d.quiz;
