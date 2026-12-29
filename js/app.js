@@ -1,10 +1,10 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290838';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290838';
-import { renderMeTime } from './metime.js?v=202612290838';
-import { drawCloud10 } from './cloud10.js?v=202612290838';
-import { avatar, avatarSVG } from './avatars.js?v=202612290838';
-import { confetti, countUp } from './fx.js?v=202612290838';
-import { playGacha } from './gacha.js?v=202612290838';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290855';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290855';
+import { renderMeTime } from './metime.js?v=202612290855';
+import { drawCloud10 } from './cloud10.js?v=202612290855';
+import { avatar, avatarSVG } from './avatars.js?v=202612290855';
+import { confetti, countUp } from './fx.js?v=202612290855';
+import { playGacha } from './gacha.js?v=202612290855';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -668,8 +668,14 @@ function renderQuiz() {
   let seq = 0;
   async function load(quiet = false) {
     const n = ++seq;
-    try { const r = await rpc('quiz_state2', P()); if (n !== seq) return; st = r; syncClock(st?.now); draw(); }
+    try { const r = await rpc('quiz_state2', P()); if (n !== seq) return; const old = st; st = r; syncClock(st?.now); extended(old); draw(); }
     catch (e) { if (!quiet) toast(errMsg(e), 'err'); }
+  }
+  // 主持人按了「再給 15 秒」：清掉「時間已經到了」的提示，還沒作答的人可以再按
+  function extended(old) {
+    if (!old || !st || old.id !== st.id || old.idx !== st.idx || old.status !== 'open' || st.status !== 'open' || old.paused || st.paused || Date.parse(st.deadline) - Date.parse(old.deadline) < 1000) return;
+    failed = null; lost = ''; scene = '';
+    if (st.can_answer && !chosen()) toast('主持人多給 15 秒，還可以作答！');
   }
   // 記住「哪一題」選了什麼，漏掉一次揭曉通知時，下一題才不會誤顯示成已作答
   const qid = () => st ? st.id + '|' + st.idx : '';
@@ -757,7 +763,7 @@ function renderQuiz() {
     const remain = st.deadline ? Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000) : 0;
     b.innerHTML = head(q) + `<div class="qz-q">${q.voided ? '<span class="pill later">此題作廢</span>' : ''}<h2>${esc(q.prompt)}</h2>
         ${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
-        <div class="qz-timer"><i id="qzBar" style="width:${(remain / q.seconds) * 100}%"></i><span id="qzSec">${st.paused ? '⏸' : Math.ceil(remain)}</span></div></div>
+        <div class="qz-timer"><i id="qzBar" style="width:${Math.min(100, (remain / q.seconds) * 100)}%"></i><span id="qzSec">${st.paused ? '⏸' : Math.ceil(remain)}</span></div></div>
       ${failMsg() ? `<div class="qz-fail" role="alert">⚠️ ${esc(failMsg())}</div>` : ''}
       ${st.can_answer ? `<div class="qz-opts n${q.options.length}">${q.options.map((o, i) => `<button data-o="${esc(o.id)}" style="--c:${QCOL[i][0]}"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`
         : `<div class="qz-card center muted">${remain <= 0 ? '時間到！看大螢幕，答案馬上揭曉。' : st.paused ? '主持人暫停中，請稍等。' : '你是中途加入的，從下一題開始作答。'}</div>`}
@@ -818,7 +824,7 @@ function renderQuiz() {
   const tick = setInterval(() => {
     if (st?.status === 'open' && st.deadline && !st.paused) {
       const q = st.question; const remain = Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000);
-      const bar = $('#qzBar'); if (bar) bar.style.width = (remain / q.seconds) * 100 + '%';
+      const bar = $('#qzBar'); if (bar) bar.style.width = Math.min(100, (remain / q.seconds) * 100) + '%';
       const s = $('#qzSec'); if (s) s.textContent = Math.ceil(remain);
       if (remain <= 0 && st.can_answer) { st.can_answer = false; scene = ''; draw(); }
       if (chosen() || remain <= 0) ask(5000);   // 作答後慢慢更新已作答人數，也避免漏掉揭曉

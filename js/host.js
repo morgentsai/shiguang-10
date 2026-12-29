@@ -1,6 +1,6 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290838';
-import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612290838';
-import { drawCloud10 } from './cloud10.js?v=202612290838';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290855';
+import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612290855';
+import { drawCloud10 } from './cloud10.js?v=202612290855';
 
 const view = $('#view');
 const KK = 'shiguang-host:' + EVENT;
@@ -339,7 +339,7 @@ function tQuiz() {
         ${remain != null ? `<p>剩 <b id="qrem">${remain}</b> 秒${d.paused ? '（暫停中）' : ''}・已答 <span id="qans">${d.answered}/${d.players}</span></p>` : ''}
         ${q.story ? `<p class="small">揭曉補充：${esc(q.story)}</p>` : ''}` : '<p>還沒出題。先讓大家從首頁按「加入挑戰」。</p>'}
       <div class="row">${['lobby', 'revealed'].includes(d.status) && d.has_next ? `<button id="next" class="warm">${d.idx < 0 ? '出第一題' : '下一題'}</button>` : ''}
-        ${d.status === 'open' ? `<button id="reveal" class="warm">截止並揭曉</button><button class="ghost small" id="close">只截止</button><button class="ghost small" id="pause">${d.paused ? '▶ 繼續' : '⏸ 暫停'}</button>` : ''}
+        ${d.status === 'open' ? `<button id="reveal" class="warm">截止並揭曉</button><button class="ghost small" id="close">只截止</button><button class="ghost small" id="pause">${d.paused ? '▶ 繼續' : '⏸ 暫停'}</button><button class="ghost small" id="ext15">＋再給 15 秒</button>` : ''}
         ${d.status === 'closed' ? '<button id="reveal" class="warm">揭曉答案</button>' : ''}
         ${q && !d.voided.includes(q.qkey) && d.status !== 'lobby' ? '<button class="ghost small" id="void">作廢此題</button>' : ''}
         ${reserves.length && ['lobby', 'revealed'].includes(d.status) ? `<select id="rsv" style="width:auto"><option value="">插入備題…</option>${reserves.map(r => `<option value="${esc(r.qkey)}">${esc(r.prompt.slice(0, 20))}</option>`).join('')}</select>` : ''}
@@ -351,6 +351,7 @@ function tQuiz() {
     on('reveal', async () => { await act('host_quiz_action', { p_action: 'reveal' }); load(); });
     on('close', async () => { await act('host_quiz_action', { p_action: 'close' }); load(); });
     on('pause', async () => { await act('host_quiz_action', { p_action: 'pause' }); load(); });
+    on('ext15', async () => { const b = $('#ext15'); b.disabled = true; const r = await act('host_quiz_extend', { p_idx: d.idx }, '已多給 15 秒'); b.disabled = false; if (r) load(); });
     on('void', async () => { const why = prompt('作廢原因（會記在紀錄中）'); if (why == null) return; await act('host_quiz_action', { p_action: 'void', p_arg: why }, '已作廢並重算'); load(); });
     on('end', async () => { if (confirm('結束挑戰並公布最終排名？')) { await act('host_quiz_action', { p_action: 'end' }); load(); } });
     on('qcsv', () => exportQuiz(d));

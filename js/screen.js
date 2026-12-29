@@ -1,8 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290838';
-import { $, $$, esc, shuffle } from './util.js?v=202612290838';
-import { avatarSVG } from './avatars.js?v=202612290838';
-import { confetti, countUp } from './fx.js?v=202612290838';
-import { drawCloud10 } from './cloud10.js?v=202612290838';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290855';
+import { $, $$, esc, shuffle } from './util.js?v=202612290855';
+import { avatarSVG } from './avatars.js?v=202612290855';
+import { confetti, countUp } from './fx.js?v=202612290855';
+import { drawCloud10 } from './cloud10.js?v=202612290855';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -144,7 +144,8 @@ function qzQuestion(g, q) {
     <div class="qzs-opts n${q.options.length}${longOpt ? ' long' : ''}">${q.options.map((o, i) => `<div class="qzs-opt in" style="--c:${QCOL[i][0]};animation-delay:${.08 * i}s"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div>`).join('')}</div></div>`;
   if (g.status === 'open' && g.deadline) {
     const ring = $('#qzsRing'), C = 2 * Math.PI * 52; ring.style.strokeDasharray = C;
-    const upd = () => { const r = Math.max(0, (Date.parse(g.deadline) - serverNow()) / 1000); ring.style.strokeDashoffset = C * (1 - r / q.seconds);
+    const upd = () => { const now = st.payload?.id === g.id && st.payload.idx === g.idx && st.payload.deadline || g.deadline;   // 主持人再給 15 秒時，用最新的期限
+      const r = Math.max(0, (Date.parse(now) - serverNow()) / 1000); ring.style.strokeDashoffset = C * (1 - Math.min(1, r / q.seconds));
       const s = $('#qzsSec'); if (s) s.textContent = g.paused ? '⏸' : Math.ceil(r); ring.classList.toggle('hurry', r <= 5); };
     upd(); if (!g.paused) tick = setInterval(upd, 100);
   }
