@@ -1,5 +1,5 @@
 // Me Time：所有內容只在這支手機處理，不上傳、不送出、不記錄。
-import { $, $$, esc, toast } from './util.js?v=202612290603';
+import { $, $$, esc, toast, loadFonts } from './util.js?v=202612290624';
 
 const STYLES = [
   { key: 'campus', name: '校園時光', ink: '#3A2E25', zone: [0.15, 0.5], img: 'bg1' },
@@ -174,7 +174,8 @@ export function renderMeTime(view, ctxInfo) {
     }
   }
   async function render(page = null) {
-    try { await document.fonts.load(`500 40px "Noto Serif TC"`); await document.fonts.load(`700 40px "Noto Serif TC"`); } catch {}
+    const text = st.head + st.body + st.sign + st.nick + 'A Message From My Younger Self　・拾光｜我們的十年' + (ctxInfo.dateText || '');
+    await loadFonts([['500 40px "Noto Serif TC"', text], ['700 40px "Noto Serif TC"', st.head]]);
     await imgReady;
     st.ratio = '9:16'; const [W, H] = RATIOS[st.ratio];
     const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d');

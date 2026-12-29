@@ -1,3 +1,4 @@
+import { loadFonts } from './util.js?v=202612290624';
 // 數字「10」文字雲：大家的詞密密填滿 10 的形狀。寫的人越多，字越大越深；空隙再用小字補滿。
 // 10 的輪廓用幾何圖形畫，不依賴裝置字型，所以手機、電腦、投影看到的形狀一致。
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -22,7 +23,8 @@ function shape10(c, cx, cy, h) {
 }
 
 export async function drawCloud10(canvas, words, { seed = 1, title = '', footer = '', bg = '#FBF6EB', fullscreen = false } = {}) {
-  try { await Promise.all([document.fonts.load(`700 40px "Noto Sans TC"`), document.fonts.load(`700 40px "Noto Serif TC"`)]); } catch {}
+  const text = (words || []).map(w => w.w).join('') + footer + '位夥伴・個詞｜留下你的一個，起拼成0123456789TEN YEARS, STILL US.';
+  await loadFonts([['700 40px "Noto Sans TC"', text], ['500 40px "Noto Sans TC"', text], ['700 40px "Noto Serif TC"', title]]);
   const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d');
   const rand = rng(seed);
   // 背景：米色紙感＋淡淡暈光

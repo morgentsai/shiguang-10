@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, DEFAULT_EVENT } from './config.js?v=202612290603';
+import { SUPABASE_URL, SUPABASE_KEY, DEFAULT_EVENT } from './config.js?v=202612290624';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 export const EVENT = new URLSearchParams(location.search).get('e') || DEFAULT_EVENT;

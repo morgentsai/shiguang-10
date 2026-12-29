@@ -68,3 +68,8 @@ export function bingoScore(cells, called) {
   const completed = BINGO_LINES.filter(l => l.every(i => hits[i]));
   return { hits, completed, count: completed.length };
 }
+
+// 畫布用的中文字型：字型是分段下載的，要給實際會用到的字才會真的載入。網路慢時最多等 ms 毫秒，之後改用內建字型
+export async function loadFonts(list, ms = 5000) {
+  try { await Promise.race([new Promise(r => setTimeout(r, ms)), Promise.all(list.map(([font, text]) => document.fonts.load(font, text || '10')))]); } catch {}
+}
