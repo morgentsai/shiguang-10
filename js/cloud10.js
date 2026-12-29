@@ -1,4 +1,4 @@
-import { loadFonts } from './util.js?v=202612290624';
+import { loadFonts } from './util.js?v=202612290630';
 // 數字「10」文字雲：大家的詞密密填滿 10 的形狀。寫的人越多，字越大越深；空隙再用小字補滿。
 // 10 的輪廓用幾何圖形畫，不依賴裝置字型，所以手機、電腦、投影看到的形狀一致。
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -75,7 +75,11 @@ export async function drawCloud10(canvas, words, { seed = 1, title = '', footer 
   const occ = new Uint8Array(mw * mh);
   const widthCache = new Map();
   const w100 = s => { if (!widthCache.has(s)) { ctx.font = `700 100px ${FONT}`; widthCache.set(s, ctx.measureText(s).width / 100); } return widthCache.get(s); };
-  const boxOf = (s, size, vert) => vert ? [size * 1.04 / SC, size * 1.02 * [...s].length / SC] : [w100(s) * size / SC, size * 1.08 / SC];
+  // 排法 v：0 橫排、1 直排、2 以上是分成幾行橫排（長詞分行後，字才能放得大）
+  const linesOf = (s, v) => { if (v < 2) return [s]; const ch = [...s], per = Math.ceil(ch.length / v), out = []; for (let i = 0; i < ch.length; i += per) out.push(ch.slice(i, i + per).join('')); return out; };
+  const boxOf = (s, size, v) => v === 1 ? [size * 1.04 / SC, size * 1.02 * [...s].length / SC]
+    : v ? [Math.max(...linesOf(s, v).map(w100)) * size / SC, size * 1.1 * linesOf(s, v).length / SC] : [w100(s) * size / SC, size * 1.08 / SC];
+  const waysOf = s => { const n = [...s].length; if (!isCJK(s) || n < 2) return [0]; const base = rand() < 0.35 ? [1, 0] : [0, 1]; return n >= 7 ? [2, 0, 1, 3] : n >= 5 ? [2, 0, 1] : n === 4 ? [...base, 2] : base; };
   function tryAt(cx, cy, bw, bh, strict) {
     const x0 = Math.floor(cx - bw / 2) - 1, y0 = Math.floor(cy - bh / 2) - 1, x1 = Math.ceil(cx + bw / 2) + 1, y1 = Math.ceil(cy + bh / 2) + 1;
     if (x0 < 0 || y0 < 0 || x1 > mw || y1 > mh) return null;
@@ -90,36 +94,41 @@ export async function drawCloud10(canvas, words, { seed = 1, title = '', footer 
 
   // 第一輪：每個詞依人數決定大小。只要有任何一個詞放不下，就整體縮小重排，確保每個人的詞都在圖上
   const maxN = Math.max(...words.map(w => w.n));
-  const big0 = h * (words.length < 8 ? 0.24 : words.length < 20 ? 0.2 : words.length < 40 ? 0.17 : 0.14);
+  const big0 = h * (words.length < 8 ? 0.24 : words.length < 40 ? 0.2 : 0.16);
   const sorted = [...words].sort((a, b) => b.n - a.n || a.w.localeCompare(b.w));
   function firstPass(big, floor, mustAll) {
-    occ.fill(0); placed.length = 0; let missing = 0;
+    occ.fill(0); placed.length = 0; let missing = 0, cap = Infinity, low = Infinity, prevN = null;
     for (let i = 0; i < sorted.length; i++) {
-      const w = sorted[i], canV = isCJK(w.w) && [...w.w].length >= 2 && [...w.w].length <= 4;
-      let size = Math.max(floor, big * (maxN === 1 ? 0.55 : 0.32 + 0.68 * Math.pow((w.n - 1) / (maxN - 1), 0.75))), ok = false;
-      while (!ok && size >= floor) {
-        for (const vert of canV ? (rand() < 0.35 ? [true, false] : [false, true]) : [false]) {
-          const [bw, bh] = boxOf(w.w, size, vert);
+      const w = sorted[i];
+      if (w.n !== prevN) { cap = low * 0.88; prevN = w.n; }     // 人數較少的詞，一定比人數多的詞小
+      const want = Math.min(cap, big * (maxN === 1 ? 0.55 : 0.32 + 0.68 * Math.pow((w.n - 1) / (maxN - 1), 0.75)));
+      const min = mustAll && w.n > 1 ? Math.max(floor, want * 0.85) : floor;   // 多人寫的詞放不下時，整體重排，不單獨縮小它
+      let size = Math.max(min, want), ok = false;
+      while (!ok && size >= min) {
+        for (const v of waysOf(w.w)) {
+          const [bw, bh] = boxOf(w.w, size, v);
           const p = pts[(rand() * pts.length) | 0], sx = p % mw, sy = (p / mw) | 0;
           for (let t = 0; t < 2500 && !ok; t++) {
             const a = t * 0.35, r = t * 0.12;
-            if (tryAt(sx + Math.cos(a) * r, sy + Math.sin(a) * r, bw, bh, 0.97)) { put(w.w, size, vert, sx + Math.cos(a) * r, sy + Math.sin(a) * r, MAIN[i % MAIN.length]); ok = true; }
+            if (tryAt(sx + Math.cos(a) * r, sy + Math.sin(a) * r, bw, bh, 0.97)) { put(w.w, size, v, sx + Math.cos(a) * r, sy + Math.sin(a) * r, MAIN[i % MAIN.length]); ok = true; }
           }
           // 附近找不到空位，再到整個 10 裡面隨機找
-          for (let t = 0; t < 1500 && !ok; t++) {
+          for (let t = 0; t < 2500 && !ok; t++) {
             const q = pts[(rand() * pts.length) | 0], x = q % mw, y = (q / mw) | 0;
-            if (tryAt(x, y, bw, bh, 0.97)) { put(w.w, size, vert, x, y, MAIN[i % MAIN.length]); ok = true; }
+            if (tryAt(x, y, bw, bh, 0.97)) { put(w.w, size, v, x, y, MAIN[i % MAIN.length]); ok = true; }
           }
           if (ok) break;
         }
-        if (!ok) size = size > floor && size * 0.9 < floor ? floor : size * 0.9;
+        if (!ok) size = size > min && size * 0.92 < min ? min : size * 0.92;
       }
-      if (!ok) { missing++; if (mustAll) return false; }
+      if (ok) low = Math.min(low, size); else { missing++; if (mustAll) return false; }
     }
     return missing === 0;
   }
   let big = big0, fit = false;
-  for (let k = 0; k < 12 && !fit; k++) { big = big0 * Math.pow(0.88, k); fit = firstPass(big, h * (k < 8 ? 0.032 : 0.024), true); }
+  // 先用面積估算，明顯塞不下的大小直接跳過，手機才不會卡
+  const need = big => sorted.reduce((sum, w) => { const z = Math.max(h * 0.022, big * (maxN === 1 ? 0.55 : 0.32 + 0.68 * Math.pow((w.n - 1) / (maxN - 1), 0.75))), [a, b] = boxOf(w.w, z, 0); return sum + a * b; }, 0);
+  for (let k = 0; k < 20 && !fit; k++) { big = big0 * Math.pow(0.93, k); if (k < 19 && need(big) > pts.length * 0.6) continue; fit = firstPass(big, h * (k < 12 ? 0.03 : 0.022), true); }
   if (!fit) firstPass(big, h * 0.016, false);
 
   // 第二輪：小字補滿空隙（依人數加權抽詞）
@@ -130,7 +139,7 @@ export async function drawCloud10(canvas, words, { seed = 1, title = '', footer 
     let fails = 0;
     while (fails < 2500) {
       const s = bag[(rand() * bag.length) | 0];
-      const vert = isCJK(s) && [...s].length >= 2 && [...s].length <= 4 && rand() < 0.3;
+      const vert = isCJK(s) && [...s].length >= 2 && rand() < 0.35 ? 1 : 0;
       const [bw, bh] = boxOf(s, size, vert);
       const p = pts[(rand() * pts.length) | 0], x = p % mw, y = (p / mw) | 0;
       if (tryAt(x, y, bw, bh, 1)) { put(s, size, vert, x, y, SOFT[ci++ % SOFT.length], true); fails = 0; } else fails++;
@@ -141,7 +150,7 @@ export async function drawCloud10(canvas, words, { seed = 1, title = '', footer 
   // 繪製
   for (const p of placed) {
     ctx.font = `${p.soft ? 500 : 700} ${p.size}px ${FONT}`; ctx.fillStyle = p.color;
-    if (!p.vert) { ctx.fillText(p.s, p.x, p.y); continue; }
+    if (p.vert !== 1) { const ls = linesOf(p.s, p.vert), lh = p.size * 1.1; ls.forEach((l, k) => ctx.fillText(l, p.x, p.y + (k - (ls.length - 1) / 2) * lh)); continue; }
     const ch = [...p.s], step = p.size * 1.02, y0 = p.y - step * (ch.length - 1) / 2;
     ch.forEach((c, k) => ctx.fillText(c, p.x, y0 + k * step));
   }
