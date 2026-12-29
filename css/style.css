@@ -301,3 +301,7 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .top .qz-ava{vertical-align:middle;margin-right:6px}
 .mychar{display:flex;align-items:center;gap:14px}.mychar b{font-size:1.1rem}
 @media (max-height:620px){.gc-stage{height:42vh;margin:8px 0}.gc-act{min-height:150px}}
+
+/* 加入頁：請用手機填寫 */
+.phone-note{background:#FFF1D6;border:1px solid var(--yellow);border-left:5px solid var(--orange);border-radius:10px;padding:12px 14px}
+.phone-note b{color:var(--orange);font-size:1.08rem} .phone-note p{margin:.3em 0 0;font-size:.95rem}

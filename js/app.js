@@ -1,10 +1,10 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290746';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290746';
-import { renderMeTime } from './metime.js?v=202612290746';
-import { drawCloud10 } from './cloud10.js?v=202612290746';
-import { avatar, avatarSVG } from './avatars.js?v=202612290746';
-import { confetti, countUp } from './fx.js?v=202612290746';
-import { playGacha } from './gacha.js?v=202612290746';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290808';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290808';
+import { renderMeTime } from './metime.js?v=202612290808';
+import { drawCloud10 } from './cloud10.js?v=202612290808';
+import { avatar, avatarSVG } from './avatars.js?v=202612290808';
+import { confetti, countUp } from './fx.js?v=202612290808';
+import { playGacha } from './gacha.js?v=202612290808';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -91,6 +91,8 @@ function renderJoin() {
   <form class="card stack" id="jf">
     <h2>加入拾光</h2>
     <p class="small muted">免安裝、免登入。名字只輸入一次，切換各區不用重登。</p>
+    <div class="phone-note"><b>📱 請一律使用手機填寫</b>
+      <p>網站是認裝置的。為了活動當天可以順利沿用你的名字、角色和投稿，請用當天會帶來的那支手機填寫，之後也用同一個瀏覽器打開。</p></div>
     ${ev.needs_entry ? '<label for="ec">入場碼</label><input id="ec" autocomplete="off" required placeholder="工作人員提供的入場碼">' : ''}
     <label for="nk">你的名字（大家認得出你就好，會顯示在排行榜上）</label><input id="nk" maxlength="12" required>
     <button type="submit" style="width:100%">進入拾光</button>
