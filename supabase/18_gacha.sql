@@ -10,7 +10,7 @@ create table if not exists member_chars(
 );
 alter table member_chars enable row level security;
 
--- 角色名冊要和 js/chars.js 一致：48 種動物 × 2 色，gN 和 g(N+48) 是同一種動物
+-- 角色名冊要和 js/chars.js 一致：48 種 × 2 款，gN 和 g(N+48) 是同一種
 create or replace function _gacha_kinds() returns int language sql immutable as $$ select 48 $$;
 create or replace function _gacha_total() returns int language sql immutable as $$ select 96 $$;
 create or replace function _gacha_kind(c text) returns int language sql immutable set search_path=public as $$ select (substr(c,2)::int - 1) % _gacha_kinds() $$;
@@ -30,7 +30,7 @@ begin
   if cur.member_id is null or p_new then
     select x into c from (select 'g'||i x from generate_series(1,_gacha_total()) i) t
       where not exists(select 1 from member_chars mc where mc.event_id=m.event_id and mc.code=x)
-      -- 先抽還沒有人有的動物種類（48 人以內每人種類都不同），再避開自己抽過的
+      -- 先抽還沒有人有的種類（48 人以內每人種類都不同），再避開自己抽過的
       order by exists(select 1 from member_chars mk where mk.event_id=m.event_id and _gacha_kind(mk.code)=_gacha_kind(x)),
                (x = any(coalesce(cur.seen,'{}'))), random() limit 1;
     if c is null then perform _err('GACHA_EMPTY'); end if;

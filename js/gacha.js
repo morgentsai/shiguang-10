@@ -1,7 +1,7 @@
 // 扭蛋動畫：轉扭蛋機 → 掉出一顆 → 點開看是誰 → 就是我／換一顆
-import { $, h } from './util.js?v=202612290714';
-import { CHARS, charById, charSVG } from './chars.js?v=202612290714';
-import { confetti } from './fx.js?v=202612290714';
+import { $, h } from './util.js?v=202612290726';
+import { CHARS, charById, charSVG } from './chars.js?v=202612290726';
+import { confetti } from './fx.js?v=202612290726';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const COLORS = ['#D2495A', '#F2C47D', '#7CCBB0', '#6F86D6', '#B093D4', '#F6A6A0', '#E06B2E'];

@@ -1,8 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290714';
-import { $, $$, esc, shuffle } from './util.js?v=202612290714';
-import { avatarSVG } from './avatars.js?v=202612290714';
-import { confetti, countUp } from './fx.js?v=202612290714';
-import { drawCloud10 } from './cloud10.js?v=202612290714';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290726';
+import { $, $$, esc, shuffle } from './util.js?v=202612290726';
+import { avatarSVG } from './avatars.js?v=202612290726';
+import { confetti, countUp } from './fx.js?v=202612290726';
+import { drawCloud10 } from './cloud10.js?v=202612290726';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
