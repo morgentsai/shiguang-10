@@ -1,12 +1,12 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, DEFAULT_EVENT } from './config.js?v=202612290245';
+import { SUPABASE_URL, SUPABASE_KEY, DEFAULT_EVENT } from './config.js?v=202612290331';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 export const EVENT = new URLSearchParams(location.search).get('e') || DEFAULT_EVENT;
 export const BUCKET = 'photos';
 
 // 只讀取、或重送也不會重複的呼叫：12 秒沒回應就放棄，避免手機網路不穩時畫面一直卡住
-const CAN_TIMEOUT = /^(event_info|whoami|wall_questions_list|wall_list|wall_mine|quiz_state|quiz_answer2|cloud_state|my_summary|screen_state|host_login|host_overview|host_wall_list|host_quiz_detail|host_quiz_bank|host_members)$/;
+const CAN_TIMEOUT = /^(event_info|whoami|wall_questions_list|wall_list|wall_mine|quiz_state2|quiz_answer3|cloud_state|my_summary|screen_state2|host_login|host_overview|host_wall_list|host_quiz_detail2|host_quiz_bank|host_members)$/;
 export async function rpc(fn, args = {}) {
   let q = sb.rpc(fn, args), timer;
   if (CAN_TIMEOUT.test(fn)) { const c = new AbortController(); timer = setTimeout(() => c.abort(), 12000); q = q.abortSignal(c.signal); }
@@ -56,7 +56,7 @@ export function startRealtime(evId, statusCb) {
       if (connected) { fire('*'); }
     });
   clearInterval(pollTimer);
-  let n = 0;
+  let n = Math.floor(Math.random() * 7);   // 每支手機的保險重抓時間錯開，避免 40 支同時讀取
   pollTimer = setInterval(() => {
     n++;
     if (!connected) fire('*');            // 訂閱失敗：每 3 秒輪詢

@@ -1,8 +1,8 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290245';
-import { $, $$, esc, shuffle } from './util.js?v=202612290245';
-import { avatarSVG } from './avatars.js?v=202612290245';
-import { confetti, countUp } from './fx.js?v=202612290245';
-import { drawCloud10 } from './cloud10.js?v=202612290245';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290331';
+import { $, $$, esc, shuffle } from './util.js?v=202612290331';
+import { avatarSVG } from './avatars.js?v=202612290331';
+import { confetti, countUp } from './fx.js?v=202612290331';
+import { drawCloud10 } from './cloud10.js?v=202612290331';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
@@ -14,7 +14,7 @@ $('#fs').onclick = () => document.documentElement.requestFullscreen?.();
 
 let fails = 0;
 async function load() {
-  try { st = await rpc('screen_state', { p_code: EVENT, p_skey: skey }); syncClock(st.now); fails = 0; $('#off').textContent = ''; }
+  try { st = await rpc('screen_state2', { p_code: EVENT, p_skey: skey }); syncClock(st.now); fails = 0; $('#off').textContent = ''; }
   catch (e) { if (/SCREEN_AUTH/.test(e.message)) { F.innerHTML = `<div class="s-pad"><p class="s-mid">投影連結不正確，請從主辦後台重新開啟。</p></div>`; return; }
     $('#off').textContent = '連線中斷，重新連線中…'; if (!st || ++fails >= 4) titleView(); setTimeout(() => ask(), 3000); return; } // 偶爾一次失敗就保留目前畫面
   if (!window.__rt) { window.__rt = true; startRealtime(st.event_id, ok => $('#off').textContent = ok ? '' : '即時連線中斷，改為定時更新'); }

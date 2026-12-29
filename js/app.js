@@ -1,9 +1,9 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290245';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290245';
-import { renderMeTime } from './metime.js?v=202612290245';
-import { drawCloud10 } from './cloud10.js?v=202612290245';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290245';
-import { confetti, countUp } from './fx.js?v=202612290245';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290331';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290331';
+import { renderMeTime } from './metime.js?v=202612290331';
+import { drawCloud10 } from './cloud10.js?v=202612290331';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290331';
+import { confetti, countUp } from './fx.js?v=202612290331';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -641,7 +641,7 @@ function renderQuiz() {
   let seq = 0;
   async function load(quiet = false) {
     const n = ++seq;
-    try { const r = await rpc('quiz_state', P()); if (n !== seq) return; st = r; syncClock(st?.now); draw(); }
+    try { const r = await rpc('quiz_state2', P()); if (n !== seq) return; st = r; syncClock(st?.now); draw(); }
     catch (e) { if (!quiet) toast(errMsg(e), 'err'); }
   }
   // 記住「哪一題」選了什麼，漏掉一次揭曉通知時，下一題才不會誤顯示成已作答
@@ -729,7 +729,7 @@ function renderQuiz() {
       <p class="center small muted">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p>`;
     $$('[data-o]', b).forEach(x => x.onclick = async () => {
       if (sending) return; sending = true; const c = x.dataset.o; myChoice = { q: qid(), c }; navigator.vibrate?.(30); draw();
-      const send = () => rpc('quiz_answer2', P({ p_choice: c }));
+      const send = () => rpc('quiz_answer3', P({ p_choice: c }));
       try { await send().catch(e => { if (/網路不穩/.test(errMsg(e))) return send(); throw e; }); } catch (e) { myChoice = null; toast(errMsg(e), 'err'); }
       sending = false; load();
     });

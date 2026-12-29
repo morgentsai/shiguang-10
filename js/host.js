@@ -1,6 +1,6 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290245';
-import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612290245';
-import { drawCloud10 } from './cloud10.js?v=202612290245';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290331';
+import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612290331';
+import { drawCloud10 } from './cloud10.js?v=202612290331';
 
 const view = $('#view');
 const KK = 'shiguang-host:' + EVENT;
@@ -281,7 +281,7 @@ function tQuiz() {
   const g = gen; let d = null, bank = null, mode = 'run', seq = 0, sig = '';
   async function load(quiet = false) {
     const n = ++seq; let r;
-    try { r = await Promise.all([rpc('host_quiz_detail', H()), quiet && bank ? bank : rpc('host_quiz_bank', H())]); } catch (e) { if (!quiet) toast(errMsg(e), 'err'); return; }
+    try { r = await Promise.all([rpc('host_quiz_detail2', H()), quiet && bank ? bank : rpc('host_quiz_bank', H())]); } catch (e) { if (!quiet) toast(errMsg(e), 'err'); return; }
     await idle(); if (g !== gen || n !== seq) return;
     [d, bank] = r; syncClock(d?.now);
     if (quiet && (mode === 'bank' || typing())) return;   // 編輯題庫時不要重畫，否則還沒儲存的內容會不見
