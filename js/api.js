@@ -1,12 +1,12 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY, DEFAULT_EVENT } from './config.js?v=202612290639';
+import { SUPABASE_URL, SUPABASE_KEY, DEFAULT_EVENT } from './config.js?v=202612290704';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 export const EVENT = new URLSearchParams(location.search).get('e') || DEFAULT_EVENT;
 export const BUCKET = 'photos';
 
 // 只讀取、或重送也不會重複的呼叫：12 秒沒回應就放棄，避免手機網路不穩時畫面一直卡住
-const CAN_TIMEOUT = /^(event_info|whoami|wall_questions_list|wall_list|wall_mine|quiz_state2|quiz_answer4|cloud_state|my_summary|screen_state2|host_login|host_overview|host_wall_list|host_quiz_detail2|host_quiz_bank|host_members)$/;
+const CAN_TIMEOUT = /^(event_info|whoami|gacha_me|gacha_draw|wall_questions_list|wall_list|wall_mine|quiz_state2|quiz_answer4|cloud_state|my_summary|screen_state2|host_login|host_overview|host_wall_list|host_quiz_detail2|host_quiz_bank|host_members)$/;
 export async function rpc(fn, args = {}, ms = 12000) {
   let q = sb.rpc(fn, args), timer;
   if (CAN_TIMEOUT.test(fn)) { const c = new AbortController(); timer = setTimeout(() => c.abort(), ms); q = q.abortSignal(c.signal); }

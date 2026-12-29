@@ -1,9 +1,10 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290639';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290639';
-import { renderMeTime } from './metime.js?v=202612290639';
-import { drawCloud10 } from './cloud10.js?v=202612290639';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290639';
-import { confetti, countUp } from './fx.js?v=202612290639';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290704';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290704';
+import { renderMeTime } from './metime.js?v=202612290704';
+import { drawCloud10 } from './cloud10.js?v=202612290704';
+import { avatar, avatarSVG } from './avatars.js?v=202612290704';
+import { confetti, countUp } from './fx.js?v=202612290704';
+import { playGacha } from './gacha.js?v=202612290704';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
@@ -26,7 +27,7 @@ async function boot() {
   document.title = ev.name;
   $('#brand').textContent = ev.name;
   if (me) {
-    try { await rpc('whoami', P()); } catch (e) { if (/AUTH/.test(e.message)) { clearSession(); me = null; } }
+    try { const g = await rpc('gacha_me', P()); if (g.code !== me.char) { me.char = g.code; setSession(me); } } catch (e) { if (/AUTH/.test(e.message)) { clearSession(); me = null; } }
   }
   startRealtime(ev.id, ok => $('#conn').classList.toggle('on', ok));
   const evSig = () => JSON.stringify({ ...ev, now: 0 });
@@ -50,7 +51,7 @@ function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
   waiting = null;
   const name = (location.hash.replace(/^#\/?/, '').split(/[\/?]/)[0]) || '';
-  $('#mylink').classList.toggle('hidden', !me);
+  drawMyLink();
   window.scrollTo(0, 0);
   if (!me && name !== 'metime') return renderJoin();
   const r = { '': renderHome, wall: renderWall, album: renderWall, quiz: renderQuiz, metime: renderMe, cloud: renderCloud, my: renderMy }[name] || renderHome;
@@ -60,6 +61,22 @@ function route() {
     waiting = name; return;
   }
   cleanup = r() || null;
+  if (me && !me.char && !gachaSkip && name !== 'metime') openGacha();   // 進來的第一個畫面：抽角色
+}
+
+/* ---------- 扭蛋角色 ---------- */
+let gachaBusy = false, gachaSkip = false;
+function drawMyLink() {
+  const a = $('#mylink'); a.classList.toggle('hidden', !me);
+  a.innerHTML = `${me?.char ? `<span class="qz-ava xs">${avatarSVG(me.char)}</span>` : ''}我的拾光`;
+}
+async function openGacha() {
+  if (gachaBusy) return; gachaBusy = true;
+  const code = await playGacha({ nick: me.nickname, cur: me.char || null, draw: async first => {
+    const g = await rpc('gacha_draw', P({ p_new: !first })); me.char = g.code; setSession(me); return g;
+  } });
+  gachaBusy = false; if (!code) gachaSkip = true;
+  route();
 }
 
 /* ---------- 入場 ---------- */
@@ -86,11 +103,11 @@ function renderJoin() {
   if (ev.join_paused) $('#jf').insertAdjacentHTML('afterbegin', '<p class="pill later">目前暫停新加入，請找工作人員協助</p>');
   $('#jf').onsubmit = async e => {
     e.preventDefault(); const b = e.submitter; b.disabled = true;
-    try { me = await rpc('join_event', { p_code: EVENT, p_entry: $('#ec')?.value || '', p_nick: $('#nk').value }); setSession(me); toast('歡迎回來，' + me.nickname + '！'); location.hash = '#/'; route(); }
+    try { me = await rpc('join_event', { p_code: EVENT, p_entry: $('#ec')?.value || '', p_nick: $('#nk').value }); setSession(me); gachaSkip = false; location.hash = '#/'; route(); }
     catch (err) { toast(errMsg(err), 'err'); } finally { b.disabled = false; }
   };
   $('#rcb').onclick = async () => {
-    try { me = await rpc('recover_member', { p_code: EVENT, p_rcode: $('#rc').value }); setSession(me); toast('身分已恢復'); location.hash = '#/'; route(); }
+    try { me = await rpc('recover_member', { p_code: EVENT, p_rcode: $('#rc').value }); try { me.char = (await rpc('gacha_me', P())).code; } catch {} setSession(me); toast('身分已恢復'); location.hash = '#/'; route(); }
     catch (err) { toast(errMsg(err), 'err'); }
   };
 }
@@ -689,26 +706,25 @@ function renderQuiz() {
   const rosterHTML = list => list.slice(0, 40).map(p => `<span class="qz-chip"><span class="qz-ava xs">${avatarSVG(p.avatar)}</span>${esc(p.nick)}</span>`).join('') + (list.length > 40 ? `<span class="qz-chip">＋${list.length - 40}</span>` : '');
 
   function drawJoin(b) {
-    pickAv = pickAv || st.my_avatar || AVATARS[Math.floor(Math.random() * AVATARS.length)].id;
+    pickAv = me.char || st.my_avatar || 'a1';
     pickNick = pickNick ?? (st.joined ? st.my_nick : st.default_nick || '');
     if (st.status === 'ended') { b.innerHTML = `<div class="qz-card center"><h2>這場挑戰已經結束</h2></div>`; return; }
     b.innerHTML = `<div class="qz-card qz-join">
-      <h2 class="center">${editing ? '換個造型' : '加入拾光回憶大挑戰'}</h2>
+      <h2 class="center">${editing ? '換暱稱或角色' : '加入拾光回憶大挑戰'}</h2>
       <div class="qz-preview"><span class="qz-ava xl pop">${avatarSVG(pickAv)}</span><div class="qz-pname">${esc(pickNick || '你的暱稱')}</div><div class="muted small">${esc(avatar(pickAv).name)}</div></div>
       <label for="qzNick">遊戲暱稱（會顯示在大螢幕排行榜）</label>
       <input id="qzNick" maxlength="12" value="${esc(pickNick)}" placeholder="例如：沙龍小天王">
-      <div class="small muted" style="margin:12px 0 6px">選一個你的角色</div>
-      <div class="qz-avgrid" role="radiogroup" aria-label="選擇頭像">${AVATARS.map(a => `<button type="button" role="radio" aria-checked="${a.id === pickAv}" aria-label="${a.name}" data-av="${a.id}" class="${a.id === pickAv ? 'on' : ''}">${a.svg}</button>`).join('')}</div>
+      <button type="button" id="qzRoll" class="ghost" style="width:100%;margin-top:12px">${me.char ? '角色換一顆扭蛋' : '抽一顆扭蛋當角色'}</button>
       <button id="qzGo" class="qz-btn">${editing ? '儲存' : '就是我了，加入！'}</button>
       ${editing ? '<button id="qzCancel" class="ghost" style="width:100%;margin-top:8px">取消</button>' : ''}
       ${!st.joined && st.status !== 'lobby' && st.idx >= 0 ? '<p class="small muted center">遊戲進行中，加入後從下一題開始作答。</p>' : ''}
       <p class="small muted center">答對又越快，分數越高（每題 500～1000 分）。</p></div>`;
     $('#qzNick').oninput = e => { pickNick = e.target.value; $('.qz-pname').textContent = pickNick || '你的暱稱'; };
-    $$('[data-av]').forEach(x => x.onclick = () => { pickAv = x.dataset.av; scene = ''; draw(); $('#qzNick')?.focus(); });
+    $('#qzRoll').onclick = openGacha;
     $('#qzGo').onclick = async () => {
       const nk = ($('#qzNick').value || '').trim(); if (!nk) return toast('先取個暱稱吧', 'err');
       $('#qzGo').disabled = true;
-      try { await rpc('quiz_join2', P({ p_nick: nk, p_avatar: pickAv })); editing = false; scene = ''; await load(); }
+      try { await rpc('quiz_join3', P({ p_nick: nk })); editing = false; scene = ''; await load(); }
       catch (e) { toast(errMsg(e), 'err'); $('#qzGo').disabled = false; }
     };
     $('#qzCancel') && ($('#qzCancel').onclick = () => { editing = false; scene = ''; draw(); });
@@ -882,8 +898,8 @@ function renderMy() {
     const qt = id => qs.find(q => q.id === id)?.title || '';
     if (!$('#mbody')) return;
     const b = d.bingo, q = d.quiz;
-    $('#mbody').innerHTML = `<p>名字：<b>${esc(d.nickname)}</b></p>
-      <div class="card stack"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div style="border-bottom:1px dashed var(--line);padding-bottom:8px">
+    $('#mbody').innerHTML = `<div class="card mychar"><span class="qz-ava lg">${avatarSVG(me.char)}</span><div class="grow"><b>${esc(d.nickname)}</b><div class="small muted">${me.char ? esc(avatar(me.char).name) : '還沒抽扭蛋'}</div></div><button class="small ghost" id="myRoll">${me.char ? '換一顆' : '抽扭蛋'}</button></div>
+      <div class="card stack" style="margin-top:12px"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div style="border-bottom:1px dashed var(--line);padding-bottom:8px">
         <div class="row small"><span class="pill ${p.status}">${ST[p.status] || p.status}</span><span class="muted">${esc(qt(p.question_id))}${p.title ? `・「${esc(p.title)}」` : ''}・${fmtTime(p.at)}</span></div>
         ${p.thumb ? `<img src="${esc(publicUrl(p.thumb))}" alt="" class="qthumb">` : ''}<div style="white-space:pre-wrap">${esc(p.body)}</div>
         <div class="row small muted">${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}
@@ -895,7 +911,8 @@ function renderMy() {
       <button class="ghost small" id="logout">在這台裝置登出</button>`;
     $$('[data-wd]').forEach(x => x.onclick = async () => { if (!confirm('撤回這則故事？投影與牆上都會立即移除。')) return; try { await rpc('wall_withdraw', P({ p_post: x.dataset.wd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
     $$('[data-pd]').forEach(x => x.onclick = async () => { if (!confirm('撤下這張照片？')) return; try { await rpc('photo_withdraw', P({ p_id: x.dataset.pd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
-    $('#logout').onclick = () => { if (confirm('登出後，原本的名字不能直接再用，要拿回投稿和分數需請主辦發恢復碼。確定要登出？')) { clearSession(); me = null; location.hash = '#/'; route(); } };
+    $('#myRoll').onclick = openGacha;
+    $('#logout').onclick = () => { if (confirm('登出後，原本的名字不能直接再用，要拿回投稿和分數需請主辦發恢復碼。確定要登出？')) { clearSession(); me = null; gachaSkip = false; location.hash = '#/'; route(); } };
   }
   load();
   const ask = gate(load, 4000, 1500);

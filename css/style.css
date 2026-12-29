@@ -273,3 +273,32 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .qz-fail{margin:12px 0;padding:14px 16px;border-radius:14px;background:#fff;color:#A3121F;font-weight:700;text-align:center;border:3px solid #E21B3C}
 #cwn{margin:8px 0 2px}#cwn.over{color:#A3121F;font-weight:700}
 @media (prefers-reduced-motion:reduce){.qz-sending h2{animation:none}}
+
+/* ===== 扭蛋抽角色 ===== */
+.gc-lock{overflow:hidden}
+.gc{position:fixed;inset:0;z-index:60;overflow:auto;background:radial-gradient(circle at 50% 42%,#2F6A5F 0%,#1C4841 45%,#123530 100%);color:#fff;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.gc-in{width:100%;max-width:380px;text-align:center}
+.gc h2{color:#fff;font-size:1.7rem;margin:0;outline:0;overflow-wrap:anywhere}.gc p{margin:.3em 0 0;color:#DCE7E1}
+.gc-stage{position:relative;height:min(330px,48vh);display:grid;grid-template:100%/100%;place-items:center;margin:14px 0}
+.gc-stage img{image-rendering:pixelated;display:block}
+.gc-mach{position:relative;height:100%;aspect-ratio:56/76;animation:gcShake .16s linear 9 alternate}
+.gc-mach>img:first-child{position:absolute;inset:0;width:100%;height:100%}.gc-mach.still,.gc-mach.still .gc-knob{animation:none}
+.gc-knob{position:absolute;width:21.4%;left:25.9%;top:66.4%;animation:gcTurn 1.4s ease-in-out both}
+.gc-ball{position:relative;display:block;width:100%;aspect-ratio:1}.gc-ball img{position:absolute;inset:0;width:100%;height:100%}
+.gc-drop{position:absolute;width:56px;left:calc(50% + 6px);bottom:5%;animation:gcDrop .65s cubic-bezier(.3,.1,.5,1) both}
+.gc-open{background:none;border:0;padding:0;width:min(210px,52vw,36vh);min-height:0;border-radius:50%;animation:gcIn .5s cubic-bezier(.2,1.6,.5,1),gcWob 1.1s .6s ease-in-out infinite}
+.gc-open.go{animation:gcShake .08s linear 4 alternate}
+.gc-open.go .t{animation:gcTop .4s .2s ease-in both}.gc-open.go .b{animation:gcBot .4s .2s ease-in both}
+.gc-char{width:min(230px,60vw,38vh);aspect-ratio:1;border-radius:50%;background:var(--bg);box-shadow:0 0 0 8px rgba(255,255,255,.16),0 0 70px rgba(242,196,125,.55);animation:gcIn .55s cubic-bezier(.2,1.7,.5,1)}
+.gc-char img{width:100%;height:100%;border-radius:50%}
+.gc-act{min-height:172px}.gc-act button{width:100%}.gc-act .qz-btn{margin-top:0}.gc-act .ghost{color:#fff;border-color:rgba(255,255,255,.55);margin-top:14px}.gc-act p{margin-top:12px}
+@keyframes gcShake{from{transform:translateX(-3px) rotate(-1deg)}to{transform:translateX(3px) rotate(1deg)}}
+@keyframes gcTurn{0%{transform:rotate(0)}100%{transform:rotate(720deg)}}
+@keyframes gcDrop{0%{transform:translateY(-34px) scale(.3);opacity:0}30%{opacity:1}100%{transform:translateY(26px) scale(1.35) rotate(200deg)}}
+@keyframes gcIn{from{transform:scale(.3)}}
+@keyframes gcWob{0%,60%,100%{transform:rotate(0)}15%,45%{transform:rotate(-9deg)}30%{transform:rotate(9deg)}}
+@keyframes gcTop{to{transform:translateY(-120px) rotate(-28deg);opacity:0}}
+@keyframes gcBot{to{transform:translateY(120px) rotate(18deg);opacity:0}}
+.top .qz-ava{vertical-align:middle;margin-right:6px}
+.mychar{display:flex;align-items:center;gap:14px}.mychar b{font-size:1.1rem}
+@media (max-height:620px){.gc-stage{height:42vh;margin:8px 0}.gc-act{min-height:150px}}
