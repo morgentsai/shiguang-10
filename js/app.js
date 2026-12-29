@@ -1,12 +1,12 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612281620';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612281620';
-import { renderMeTime } from './metime.js?v=202612281620';
-import { drawCloud10 } from './cloud10.js?v=202612281620';
-import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612281620';
-import { confetti, countUp } from './fx.js?v=202612281620';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290245';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290245';
+import { renderMeTime } from './metime.js?v=202612290245';
+import { drawCloud10 } from './cloud10.js?v=202612290245';
+import { AVATARS, avatar, avatarSVG } from './avatars.js?v=202612290245';
+import { confetti, countUp } from './fx.js?v=202612290245';
 
 const view = $('#view');
-let ev = null, me = getSession(), cleanup = null;
+let ev = null, me = getSession(), cleanup = null, waiting = null;
 
 export const SECTIONS = [
   { key: 'wall', icon: '📝', title: '那些年，我們的故事', desc: '放舊照片、寫一段回憶、按表情' },
@@ -29,14 +29,27 @@ async function boot() {
     try { await rpc('whoami', P()); } catch (e) { if (/AUTH/.test(e.message)) { clearSession(); me = null; } }
   }
   startRealtime(ev.id, ok => $('#conn').classList.toggle('on', ok));
-  onPulse(async t => { if (t === 'event' || t === '*') { try { ev = await rpc('event_info', { p_code: EVENT }); syncClock(ev.now); if (!location.hash || location.hash === '#/') route(); } catch {} } });
+  const evSig = () => JSON.stringify({ ...ev, now: 0 });
+  const refreshEvent = gate(async () => {
+    const old = evSig(), next = await rpc('event_info', { p_code: EVENT });
+    ev = next; syncClock(ev.now);
+    if (waiting && secStatus(waiting) !== 'later') return route();   // 等待中的區域開放了
+    if (evSig() === old) return;                                      // 沒有變動就不重畫，避免洗掉正在輸入的字
+    if (!$('#jf') && location.hash && location.hash !== '#/') return;
+    const typed = ['nk', 'ec', 'rc'].map(id => [id, $('#' + id)?.value]), focus = document.activeElement?.id;
+    route();
+    typed.forEach(([id, v]) => { const el = $('#' + id); if (el && v) el.value = v; });
+    if (focus && $('#jf')) $('#' + focus)?.focus();
+  }, 1500, 800);
+  onPulse(t => { if (['event', '*', 'tick'].includes(t)) refreshEvent(); });
   window.addEventListener('hashchange', route);
   route();
 }
 
 function route() {
   if (cleanup) { try { cleanup(); } catch {} cleanup = null; }
-  const name = (location.hash.replace(/^#\/?/, '').split('/')[0]) || '';
+  waiting = null;
+  const name = (location.hash.replace(/^#\/?/, '').split(/[\/?]/)[0]) || '';
   $('#mylink').classList.toggle('hidden', !me);
   window.scrollTo(0, 0);
   if (!me && name !== 'metime') return renderJoin();
@@ -44,8 +57,7 @@ function route() {
   const sec = SECTIONS.find(s => s.key === name);
   if (sec && secStatus(name) === 'later') {
     view.innerHTML = `<div class="card center stack"><div style="font-size:2.4rem">${sec.icon}</div><h2>${esc(sec.title)}</h2><p class="muted">這一區稍後開放，主持人開放後會自動出現。</p><a class="btn ghost" href="#/">回首頁</a></div>`;
-    const off = onPulse(t => { if ((t === 'event' || t === '*') && secStatus(name) !== 'later') route(); });
-    cleanup = off; return;
+    waiting = name; return;
   }
   cleanup = r() || null;
 }
@@ -85,7 +97,7 @@ function renderJoin() {
 
 /* ---------- 首頁 ---------- */
 function recommended() {
-  const map = { quiz: 'quiz', slides: 'album', metime: 'metime', cloud: 'cloud', photo_call: 'cloud' };
+  const map = { quiz: 'quiz', slides: 'wall', metime: 'metime', cloud: 'cloud', photo_call: 'cloud' };
   let k = map[ev.screen_mode];
   if (!k || secStatus(k) === 'later') k = SECTIONS.map(s => s.key).find(x => secStatus(x) === 'open');
   return SECTIONS.find(s => s.key === k);
@@ -139,11 +151,18 @@ function renderWall() {
    <div class="tabs big-tabs"><button data-t="wall" class="on">故事牆</button>${ro ? '' : '<button data-t="write">＋投稿故事</button>'}</div><div id="wbody"></div>`;
   const setTab = t => { tab = t; $$('.tabs.big-tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); draw(); };
   $$('.tabs.big-tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
-  async function load() {
+  let seq = 0, lastSig = '';
+  async function load(quiet = false) {
+    const n = ++seq;
     try {
-      [qs, posts, mine] = await Promise.all([rpc('wall_questions_list', { p_code: EVENT }), rpc('wall_list', P()), rpc('wall_mine', P())]);
+      const r = await Promise.all([rpc('wall_questions_list', { p_code: EVENT }), rpc('wall_list', P()), rpc('wall_mine', P())]);
+      if (n !== seq) return;
+      const sig = JSON.stringify(r);
+      // 背景更新：內容沒變、已切到投稿頁、或正在選篩選時都不重畫
+      if (quiet && (sig === lastSig || tab !== 'wall' || document.activeElement?.matches('#wf,#ws'))) return;
+      lastSig = sig; [qs, posts, mine] = r;
       syncMine(); draw();
-    } catch (e) { toast(errMsg(e), 'err'); }
+    } catch (e) { if (!quiet) toast(errMsg(e), 'err'); }
   }
   const isFree = q => !!q?.free;
   const qById = id => qs.find(q => q.id === id);
@@ -340,7 +359,8 @@ function renderWall() {
   }
   const editQ = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
   load().then(() => { if (editQ && mine.some(x => x.id === editQ)) { editPost(editQ); setTab('write'); } });
-  return onPulse(t => { if (['wall', '*', 'tick'].includes(t) && tab === 'wall') load(); });
+  const ask = gate(() => load(true), 4000, 1500);
+  return onPulse(t => { if (['wall', '*', 'tick'].includes(t) && tab === 'wall') ask(); });
 }
 
 function openPhoto(src, alt) {
@@ -618,12 +638,20 @@ const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#268
 function renderQuiz() {
   let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null;
   view.innerHTML = `<div id="qbody" class="qz"><p class="muted">載入中…</p></div>`;
-  async function load() { try { st = await rpc('quiz_state', P()); syncClock(st?.now); draw(); } catch (e) { toast(errMsg(e), 'err'); } }
+  let seq = 0;
+  async function load(quiet = false) {
+    const n = ++seq;
+    try { const r = await rpc('quiz_state', P()); if (n !== seq) return; st = r; syncClock(st?.now); draw(); }
+    catch (e) { if (!quiet) toast(errMsg(e), 'err'); }
+  }
+  // 記住「哪一題」選了什麼，漏掉一次揭曉通知時，下一題才不會誤顯示成已作答
+  const qid = () => st ? st.id + '|' + st.idx : '';
+  const chosen = () => st?.my_answer?.choice || (myChoice?.q === qid() ? myChoice.c : '');
   const box = () => $('#qbody');
   function sceneKey() {
     if (!st) return 'none';
     if (!st.joined || editing) return 'join';
-    return [st.status, st.idx, st.status === 'open' ? (st.my_answer?.choice || myChoice || '') + (st.can_answer ? 'c' : '') : '', st.paused ? 'p' : ''].join('|');
+    return [st.status, st.idx, st.status === 'open' ? chosen() + (st.can_answer ? 'c' : '') : '', st.paused ? 'p' : ''].join('|');
   }
   function draw() {
     const b = box(); if (!b) return;
@@ -669,7 +697,7 @@ function renderQuiz() {
     $('#qzGo').onclick = async () => {
       const nk = ($('#qzNick').value || '').trim(); if (!nk) return toast('先取個暱稱吧', 'err');
       $('#qzGo').disabled = true;
-      try { await rpc('quiz_join_as', P({ p_nick: nk, p_avatar: pickAv })); editing = false; scene = ''; await load(); }
+      try { await rpc('quiz_join2', P({ p_nick: nk, p_avatar: pickAv })); editing = false; scene = ''; await load(); }
       catch (e) { toast(errMsg(e), 'err'); $('#qzGo').disabled = false; }
     };
     $('#qzCancel') && ($('#qzCancel').onclick = () => { editing = false; scene = ''; draw(); });
@@ -686,7 +714,7 @@ function renderQuiz() {
     $('#qzEdit').onclick = () => { editing = true; pickAv = st.my_avatar; pickNick = st.my_nick; scene = ''; draw(); };
   }
   function drawOpen(b, q) {
-    const my = st.my_answer?.choice || myChoice;
+    const my = chosen();
     if (my) {
       const i = q.options.findIndex(o => o.id === my);
       b.innerHTML = head(q) + `<div class="qz-locked" style="--c:${QCOL[i]?.[0] || '#333'}"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><h2>答案已鎖定！</h2><p>${esc(q.options[i]?.text || '')}</p><p class="small">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p></div>`;
@@ -697,11 +725,12 @@ function renderQuiz() {
         ${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
         <div class="qz-timer"><i id="qzBar" style="width:${(remain / q.seconds) * 100}%"></i><span id="qzSec">${st.paused ? '⏸' : Math.ceil(remain)}</span></div></div>
       ${st.can_answer ? `<div class="qz-opts n${q.options.length}">${q.options.map((o, i) => `<button data-o="${esc(o.id)}" style="--c:${QCOL[i][0]}"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`
-        : `<div class="qz-card center muted">你是中途加入的，從下一題開始作答。</div>`}
+        : `<div class="qz-card center muted">${remain <= 0 ? '時間到！看大螢幕，答案馬上揭曉。' : st.paused ? '主持人暫停中，請稍等。' : '你是中途加入的，從下一題開始作答。'}</div>`}
       <p class="center small muted">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p>`;
     $$('[data-o]', b).forEach(x => x.onclick = async () => {
-      if (sending) return; sending = true; myChoice = x.dataset.o; navigator.vibrate?.(30); draw();
-      try { await rpc('quiz_answer', P({ p_choice: myChoice })); } catch (e) { myChoice = null; toast(errMsg(e), 'err'); }
+      if (sending) return; sending = true; const c = x.dataset.o; myChoice = { q: qid(), c }; navigator.vibrate?.(30); draw();
+      const send = () => rpc('quiz_answer2', P({ p_choice: c }));
+      try { await send().catch(e => { if (/網路不穩/.test(errMsg(e))) return send(); throw e; }); } catch (e) { myChoice = null; toast(errMsg(e), 'err'); }
       sending = false; load();
     });
   }
@@ -731,15 +760,17 @@ function renderQuiz() {
     if (r && r <= 3) confetti({ count: 180, duration: 3200 });
   }
   load();
+  const ask = gate(() => load(true), 300, 300);
   const tick = setInterval(() => {
     if (st?.status === 'open' && st.deadline && !st.paused) {
       const q = st.question; const remain = Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000);
       const bar = $('#qzBar'); if (bar) bar.style.width = (remain / q.seconds) * 100 + '%';
       const s = $('#qzSec'); if (s) s.textContent = Math.ceil(remain);
       if (remain <= 0 && st.can_answer) { st.can_answer = false; scene = ''; draw(); }
+      if (chosen() || remain <= 0) ask(5000);   // 作答後慢慢更新已作答人數，也避免漏掉揭曉
     }
   }, 200);
-  const off = onPulse(t => { if (['quiz', '*', 'tick'].includes(t)) load(); });
+  const off = onPulse(t => { if (t === 'quiz_join') ask(4000); else if (['quiz', '*', 'tick'].includes(t)) ask(); });
   return () => { off(); clearInterval(tick); };
 }
 
@@ -753,9 +784,17 @@ function renderCloud() {
   let st = null;
   const ro = secStatus('cloud') === 'view';
   view.innerHTML = `<h1>我們的十年</h1><div id="cbody"><p class="muted">載入中…</p></div>`;
-  async function load() { try { st = await rpc('cloud_state', P()); draw(); } catch (e) { toast(errMsg(e), 'err'); } }
+  let seq = 0, sig = '';
+  async function load(quiet = false) {
+    const n = ++seq;
+    try { const r = await rpc('cloud_state', P()); if (n !== seq) return; st = r; draw(); } catch (e) { if (!quiet) toast(errMsg(e), 'err'); }
+  }
   function draw() {
     const box = $('#cbody'); if (!box) return;
+    // 別人送出詞時只更新人數，不重畫表單，否則正在打的字會被清空
+    const s2 = JSON.stringify({ ...st, count: 0 });
+    if (s2 === sig && $('#ccount')) { $('#ccount').textContent = st.count; return; }
+    sig = s2;
     const sugg = ['青春', '歸屬', '勇氣', '家', '成長', '陪伴'];
     box.innerHTML = `<div class="card stack">
       <p style="font-family:var(--serif);font-size:1.15rem">${esc(st.question)}</p>
@@ -764,7 +803,7 @@ function renderCloud() {
       <div class="topics">${sugg.map(s => `<button type="button" data-s="${s}" class="small">${s}</button>`).join('')}</div>
       <p class="small muted">你的詞會匿名用於投影、海報與電子紀念冊，不會顯示名字。截止前都可以修改。</p>
       ${st.mine ? `<p class="small">目前的詞：<b>${esc(st.mine)}</b>　<button type="button" class="small ghost" id="cdel">撤回</button></p>` : ''}`}
-      <p class="center"><b>已有 ${st.count} 位夥伴留下一個詞</b></p>
+      <p class="center"><b>已有 <span id="ccount">${st.count}</span> 位夥伴留下一個詞</b></p>
     </div>
     ${st.revealed ? `<div class="cloudbox" style="margin-top:12px"><canvas id="cv" width="1080" height="1350" aria-label="數字 10 文字雲"></canvas></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button id="cdl">下載紀念海報（4:5 PNG）</button></div>
@@ -778,7 +817,8 @@ function renderCloud() {
     }
   }
   load();
-  return onPulse(t => { if (['cloud', '*', 'tick'].includes(t)) load(); });
+  const ask = gate(() => load(true), 2000, 800);
+  return onPulse(t => { if (['cloud', '*', 'tick'].includes(t)) ask(); });
 }
 
 /* ---------- 我的拾光 ---------- */
@@ -789,10 +829,11 @@ function renderMy() {
     let d, qs;
     try { [d, qs] = await Promise.all([rpc('my_summary', P()), rpc('wall_questions_list', { p_code: EVENT })]); } catch (e) { toast(errMsg(e), 'err'); return; }
     const qt = id => qs.find(q => q.id === id)?.title || '';
+    if (!$('#mbody')) return;
     const b = d.bingo, q = d.quiz;
     $('#mbody').innerHTML = `<p>名字：<b>${esc(d.nickname)}</b></p>
       <div class="card stack"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div style="border-bottom:1px dashed var(--line);padding-bottom:8px">
-        <div class="row small"><span class="pill ${p.status}">${ST[p.status] || p.status}</span><span class="muted">${esc(qt(p.question_id))}・${fmtTime(p.at)}</span></div>
+        <div class="row small"><span class="pill ${p.status}">${ST[p.status] || p.status}</span><span class="muted">${esc(qt(p.question_id))}${p.title ? `・「${esc(p.title)}」` : ''}・${fmtTime(p.at)}</span></div>
         ${p.thumb ? `<img src="${esc(publicUrl(p.thumb))}" alt="" class="qthumb">` : ''}<div style="white-space:pre-wrap">${esc(p.body)}</div>
         <div class="row small muted">${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}
         <a href="#/wall?edit=${p.id}">修改</a><button class="small ghost" data-wd="${p.id}">撤回</button></div></div>`).join('') : '<p class="muted small">還沒有投稿。</p>'}</div>
@@ -803,10 +844,11 @@ function renderMy() {
       <button class="ghost small" id="logout">在這台裝置登出</button>`;
     $$('[data-wd]').forEach(x => x.onclick = async () => { if (!confirm('撤回這則故事？投影與牆上都會立即移除。')) return; try { await rpc('wall_withdraw', P({ p_post: x.dataset.wd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
     $$('[data-pd]').forEach(x => x.onclick = async () => { if (!confirm('撤下這張照片？')) return; try { await rpc('photo_withdraw', P({ p_id: x.dataset.pd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
-    $('#logout').onclick = () => { if (confirm('登出後要用入場碼重新加入，若名字已被使用需請主辦發恢復碼。確定？')) { clearSession(); me = null; location.hash = '#/'; route(); } };
+    $('#logout').onclick = () => { if (confirm('登出後，原本的名字不能直接再用，要拿回投稿和分數需請主辦發恢復碼。確定要登出？')) { clearSession(); me = null; location.hash = '#/'; route(); } };
   }
   load();
-  return onPulse(t => { if (['wall', 'album', 'cloud'].includes(t)) load(); });
+  const ask = gate(load, 4000, 1500);
+  return onPulse(t => { if (['wall', 'album', 'cloud'].includes(t)) ask(); });
 }
 
 boot();

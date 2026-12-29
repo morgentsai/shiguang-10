@@ -20,8 +20,9 @@ const MSG = {
 };
 export function errMsg(e) {
   const m = (e && (e.message || e.error_description || e.msg)) || String(e);
-  for (const k of Object.keys(MSG)) if (m === k || m.includes(k)) return MSG[k];
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return '網路不穩，請稍後再試。';
+  if (MSG[m]) return MSG[m];
+  for (const k of Object.keys(MSG)) if (new RegExp(`(^|[^A-Z_])${k}([^A-Z_]|$)`).test(m)) return MSG[k];
+  if (/Failed to fetch|NetworkError|network|Load failed|abort/i.test(m)) return '網路不穩，請稍後再試。';
   return '發生錯誤：' + m;
 }
 let toastTimer;

@@ -200,6 +200,7 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .qzs-count{font-size:1.6em}.qzs-count b{font-size:2em;color:#F2C47D;margin-right:.2em}.qzs-hint{font-size:1.2em;color:rgba(255,255,255,.7)}
 .qzs-roster{display:flex;flex-wrap:wrap;gap:.6em;align-content:flex-start;overflow:hidden;flex:1}
 .qzs-pl{display:flex;align-items:center;gap:.5em;background:rgba(255,255,255,.12);border-radius:999px;padding:.25em 1em .25em .25em;font-size:1.25em;font-weight:700}
+.qzs-roster.some .qzs-pl{font-size:.95em}.qzs-roster.many{gap:.4em}.qzs-roster.many .qzs-pl{font-size:.68em}.qzs .qzs-roster.many .qz-ava.md{width:1.9em;height:1.9em}
 .qzs .qz-ava.md{width:2.4em;height:2.4em}.qzs .qz-ava.lg{width:5.5em;height:5.5em}.qzs .qz-ava.xs{width:1.6em;height:1.6em;vertical-align:middle;margin:0 .3em}
 .qzs-qhead{display:flex;gap:.8em;align-items:center;font-size:1.25em}
 .qzs-tag{background:rgba(255,255,255,.14);border-radius:999px;padding:.2em .9em}.qzs-tag.warn{background:#E21B3C}
@@ -238,7 +239,7 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .qzs-podium .nm{font-size:1.6em;font-weight:800;margin-top:.3em}.qzs-podium .pt{color:#F2C47D;font-size:1.3em;font-weight:800}
 .qzs-podium .blk{width:100%;margin-top:.5em;background:linear-gradient(180deg,#F7F1E3,#D9CFB8);color:var(--ink);border-radius:.5em .5em 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:2.4em}
 .qzs-podium .blk b{font-size:.9em}
-.qzs-podium .pd1 .blk{height:5.2em;background:linear-gradient(180deg,#FFE6AE,#F2C47D)}.qzs-podium .pd2 .blk{height:3.6em}.qzs-podium .pd3 .blk{height:2.6em}
+.qzs-podium .pd1 .blk{height:5.2em;background:linear-gradient(180deg,#FFE6AE,#F2C47D)}.qzs-podium .pd2 .blk{height:3.6em}.qzs-podium .pd3 .blk{height:3em}
 .qzs-podium .pd1 .qz-ava{width:7em;height:7em}
 .qzs-rest{display:flex;flex-wrap:wrap;gap:.6em 1.4em;justify-content:center;font-size:1.15em;color:rgba(255,255,255,.85);animation:qzIn .6s 3.2s both}
 @keyframes qzGrow{from{height:0}}
@@ -248,7 +249,7 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 .qzs-rows{gap:.5em;margin-top:.8em}
 .qzs-row{font-size:1.35em;padding:.3em 1em}
 .qzs-board .qzs-title{font-size:2.8em}
-.qzs-podium .pd1 .blk{height:4.2em}.qzs-podium .pd2 .blk{height:3em}.qzs-podium .pd3 .blk{height:2.2em}
+.qzs-podium .pd1 .blk{height:4.2em}.qzs-podium .pd2 .blk{height:3em}.qzs-podium .pd3 .blk{height:2.8em}
 .qzs-podium .pd1 .qz-ava{width:6em;height:6em}
 .qzs-end .qzs-title{font-size:2.8em}
 

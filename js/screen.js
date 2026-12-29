@@ -1,20 +1,22 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, syncClock, serverNow } from './api.js?v=202612281620';
-import { $, $$, esc, shuffle } from './util.js?v=202612281620';
-import { avatarSVG } from './avatars.js?v=202612281620';
-import { confetti, countUp } from './fx.js?v=202612281620';
-import { drawCloud10 } from './cloud10.js?v=202612281620';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612290245';
+import { $, $$, esc, shuffle } from './util.js?v=202612290245';
+import { avatarSVG } from './avatars.js?v=202612290245';
+import { confetti, countUp } from './fx.js?v=202612290245';
+import { drawCloud10 } from './cloud10.js?v=202612290245';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
+let slideSecs = 0;
 let st = null, slideTimer = null, tick = null, deck = [], lastMode = null, lastSig = '';
 const playerUrl = location.href.replace(/screen\.html.*$/, '') + (EVENT === 'shiguang' ? '' : '?e=' + EVENT);
 function qr(text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return `<img src="${q.createDataURL(8, 2)}" alt="加入用 QR Code">`; } catch { return ''; } }
 $('#fs').onclick = () => document.documentElement.requestFullscreen?.();
 
+let fails = 0;
 async function load() {
-  try { st = await rpc('screen_state', { p_code: EVENT, p_skey: skey }); syncClock(st.now); $('#off').textContent = ''; }
+  try { st = await rpc('screen_state', { p_code: EVENT, p_skey: skey }); syncClock(st.now); fails = 0; $('#off').textContent = ''; }
   catch (e) { if (/SCREEN_AUTH/.test(e.message)) { F.innerHTML = `<div class="s-pad"><p class="s-mid">投影連結不正確，請從主辦後台重新開啟。</p></div>`; return; }
-    $('#off').textContent = '連線中斷，重新連線中…'; titleView(); return; }
+    $('#off').textContent = '連線中斷，重新連線中…'; if (!st || ++fails >= 4) titleView(); setTimeout(() => ask(), 3000); return; } // 偶爾一次失敗就保留目前畫面
   if (!window.__rt) { window.__rt = true; startRealtime(st.event_id, ok => $('#off').textContent = ok ? '' : '即時連線中斷，改為定時更新'); }
   render();
 }
@@ -24,6 +26,7 @@ function render() {
   if (m !== lastMode) { clearTimers(); deck = []; lastMode = m; lastSig = ''; }
   ({ title: titleView, slides: slidesView, bingo: bingoView, quiz: quizView, metime: meView, cloud: cloudView, photo_call: photoCallView, farewell: byeView }[m] || titleView)();
 }
+const ask = gate(load, 300, 0);
 const foot = () => `<div class="s-foot"><span>${esc(st?.name || '')}</span><span>${esc(st?.date_text || '')}</span></div>`;
 function titleView() {
   clearTimers();
@@ -43,7 +46,8 @@ function slidesView() {
   if (!items.length) { clearTimers(); F.innerHTML = `<div class="s-pad"><div class="s-row"><div style="flex:1"><h1 class="s-title">那些年，我們的故事</h1><p class="s-sub">還沒有可投影的照片和故事。<br>打開手機，放一張舊照片、寫一段回憶吧！</p></div><div class="s-qr">${qr(playerUrl)}</div></div></div>`; lastSig = sig; return; }
   const cur = F.dataset.cur;
   if (cur && !ids.has(cur)) show(next(items)); // 目前這張被撤下
-  if (!slideTimer) { show(next(items)); slideTimer = setInterval(() => show(next(items2())), secs); }
+  if (slideTimer && slideSecs !== secs) { clearInterval(slideTimer); slideTimer = setInterval(() => show(next(items2())), secs); slideSecs = secs; }
+  if (!slideTimer) { slideSecs = secs; show(next(items)); slideTimer = setInterval(() => show(next(items2())), secs); }
   lastSig = sig;
   function items2() { return pick(st.payload || p, st.opts?.slides || 'mix'); }
   function pick(pp, k) { const w = pp.wall.map(x => x.photo ? { t: 'p', path: x.photo, caption: x.body, q: x.q, id: x.id, nick: x.nick } : { t: 'w', ...x }); return w.filter(x => k === 'mix' || (k === 'photo' ? x.t === 'p' : x.t === 'w')); }
@@ -116,7 +120,7 @@ function quizView() {
 function quizPatch(g) {
   const p = $('#qzsPlayers'); if (p) p.textContent = g.players;
   const a = $('#qzsAns'); if (a) a.textContent = g.answered;
-  const r = $('#qzsRoster');
+  const r = $('#qzsRoster'); if (r) r.className = 'qzs-roster' + (g.players > 24 ? ' many' : g.players > 12 ? ' some' : '');
   if (r && g.roster) g.roster.slice().reverse().forEach(x => { const k = x.nick + '|' + x.avatar; if (qzSeen.has(k)) return; qzSeen.add(k);
     r.insertAdjacentHTML('beforeend', `<div class="qzs-pl pop"><span class="qz-ava md">${avatarSVG(x.avatar)}</span><span>${esc(x.nick)}</span></div>`); });
 }
@@ -207,4 +211,7 @@ function byeView() {
 }
 
 if (!skey) F.innerHTML = `<div class="s-pad"><p class="s-mid">請從主辦後台開啟投影頁。</p></div>`;
-else { load(); onPulse(() => load()); }
+else {
+  load(); onPulse(() => ask());
+  setInterval(() => { if (st?.mode === 'quiz' && st.payload?.status === 'open') ask(1000); }, 500); // 作答中每秒更新已作答人數
+}
