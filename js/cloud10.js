@@ -1,4 +1,4 @@
-import { loadFonts } from './util.js?v=202612290726';
+import { loadFonts } from './util.js?v=202612290746';
 // 數字「10」文字雲：大家的詞密密填滿 10 的形狀。寫的人越多，字越大越深；空隙再用小字補滿。
 // 10 的輪廓用幾何圖形畫，不依賴裝置字型，所以手機、電腦、投影看到的形狀一致。
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

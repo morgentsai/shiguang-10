@@ -1,10 +1,10 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290726';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290726';
-import { renderMeTime } from './metime.js?v=202612290726';
-import { drawCloud10 } from './cloud10.js?v=202612290726';
-import { avatar, avatarSVG } from './avatars.js?v=202612290726';
-import { confetti, countUp } from './fx.js?v=202612290726';
-import { playGacha } from './gacha.js?v=202612290726';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612290746';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612290746';
+import { renderMeTime } from './metime.js?v=202612290746';
+import { drawCloud10 } from './cloud10.js?v=202612290746';
+import { avatar, avatarSVG } from './avatars.js?v=202612290746';
+import { confetti, countUp } from './fx.js?v=202612290746';
+import { playGacha } from './gacha.js?v=202612290746';
 
 const view = $('#view');
 let ev = null, me = getSession(), cleanup = null, waiting = null;
