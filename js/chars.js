@@ -1,4 +1,5 @@
 // 扭蛋角色：48 種夜市小吃，每種 2 款（g1–g48 原味、g49–g96 戴學士帽的畢業版），全部自己畫
+// 2026-12-30 起只抽畢業版 g49–g96（supabase/20_gacha_grad_only.sql）；g1–g48 保留圖樣但不會再抽到
 /* ---------- 畫圖小工具（畫布 500×500） ---------- */
 const INK = '#15212a', G = '#6DAF55', RED = '#D2495A', STICK = '#CDA876';
 const E = (x, y, a, b, f, r = 0) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}"${r ? ` transform="rotate(${r} ${x} ${y})"` : ''}/>`;
