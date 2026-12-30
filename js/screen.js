@@ -87,7 +87,7 @@ function bingoView() {
     const s = g.settle;
     body = `<h1 class="s-title center">回憶賓果・頒獎</h1><p class="center" style="font-size:1.2em">共亮起 ${s.count} 個主題</p>
       <div class="s-row" style="gap:1.5em">${g.award_names.map((n, i) => { const arr = s[['fast', 'master', 'king'][i]] || []; return `<div class="award"><div class="n">${esc(n)}</div><div class="w">${arr.length ? arr.map(x => esc(x.nick)).join('<br>') : '本場未達成'}</div></div>`; }).join('')}</div>
-      ${g.status === 'ended' ? '<p class="s-mid" style="font-family:var(--serif)">拾起的是光，留下的是我們。</p>' : ''}`;
+      ${g.status === 'ended' ? '<p class="s-mid" style="font-family:var(--serif)">識得彼此，是最好的通識。</p>' : ''}`;
   } else {
     const t = g.turn; const remain = t?.deadline ? Math.max(0, Math.ceil((Date.parse(t.deadline) - serverNow()) / 1000)) : null;
     const last = g.recent?.[0];
@@ -205,7 +205,7 @@ function photoCallView() {
 }
 function byeView() {
   bg('bye');
-  F.innerHTML = `<div class="t-main bye"><h2>拾起的是光，留下的是我們。</h2><p>一朝相識，十載通識。</p></div>`;
+  F.innerHTML = `<div class="t-main bye"><h2>以光陰為課，幸與你同窗。</h2><p>識得彼此，是最好的通識。</p></div>`;
 }
 
 if (!skey) F.innerHTML = `<div class="s-pad"><p class="s-mid">請從主辦後台開啟投影頁。</p></div>`;
