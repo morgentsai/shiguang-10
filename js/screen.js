@@ -87,7 +87,7 @@ function bingoView() {
     const s = g.settle;
     body = `<h1 class="s-title center">回憶賓果・頒獎</h1><p class="center" style="font-size:1.2em">共亮起 ${s.count} 個主題</p>
       <div class="s-row" style="gap:1.5em">${g.award_names.map((n, i) => { const arr = s[['fast', 'master', 'king'][i]] || []; return `<div class="award"><div class="n">${esc(n)}</div><div class="w">${arr.length ? arr.map(x => esc(x.nick)).join('<br>') : '本場未達成'}</div></div>`; }).join('')}</div>
-      ${g.status === 'ended' ? '<p class="s-mid" style="font-family:var(--serif)">下次見面，不用再等十年。</p>' : ''}`;
+      ${g.status === 'ended' ? '<p class="s-mid" style="font-family:var(--serif)">拾起的是光，留下的是我們。</p>' : ''}`;
   } else {
     const t = g.turn; const remain = t?.deadline ? Math.max(0, Math.ceil((Date.parse(t.deadline) - serverNow()) / 1000)) : null;
     const last = g.recent?.[0];
