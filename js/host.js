@@ -1,6 +1,6 @@
-import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612301244';
-import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612301244';
-import { drawCloud10 } from './cloud10.js?v=202612301244';
+import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612301256';
+import { $, $$, esc, toast, errMsg, fmtTime, uid, csvCell, downloadText, parseCSV } from './util.js?v=202612301256';
+import { drawCloud10 } from './cloud10.js?v=202612301256';
 
 const view = $('#view');
 const KK = 'shiguang-host:' + EVENT;

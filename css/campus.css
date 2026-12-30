@@ -152,8 +152,8 @@ body:has(>.gc),.gc{--paper:#FCEFD9}
 .gc-in{position:relative;z-index:2;min-height:100%;max-width:420px;margin:0 auto;padding:max(48px,7vh) 22px 28px;display:flex;flex-direction:column}
 .gc h2{color:var(--green);font-size:1.9rem;letter-spacing:.08em}.gc p{color:var(--muted);letter-spacing:.06em}
 .gc-scene{position:absolute;left:50%;bottom:0;width:min(100%,520px);transform:translateX(-50%);z-index:1;transition:opacity .4s}.gc-scene img{display:block;width:100%}
-.gc-scene .gc-shake{position:absolute;left:18.8%;top:37.93%;width:25.64%}
-[data-step=spin] .gc-shake{animation:gcMach .15s linear infinite alternate}@keyframes gcMach{from{transform:translateX(-1.5px) rotate(-.7deg)}to{transform:translateX(1.5px) rotate(.7deg)}}
+.gc-scene .gc-shake{position:absolute;left:18.8%;top:37.93%;width:25.64%;transform-origin:50% 90%}
+[data-step=spin] .gc-shake{animation:gcMach .15s linear infinite alternate}@keyframes gcMach{from{transform:translateX(-.8px) rotate(-.7deg)}to{transform:translateX(.8px) rotate(.7deg)}}
 .gc-leaves{position:absolute;inset:0;z-index:1;opacity:0;background:url(../img/ui/leaves.webp) center 24%/min(100%,520px) auto no-repeat,url(../img/ui/low.webp) center bottom/min(100%,520px) auto no-repeat;transition:opacity .5s;pointer-events:none}
 [data-step=done] .gc-leaves{opacity:1}[data-step=done] .gc-scene{opacity:0}
 .gc-stage{height:auto;min-height:min(250px,34vh);margin:18px 0}

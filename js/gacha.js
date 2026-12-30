@@ -1,7 +1,7 @@
 // 扭蛋動畫：轉扭蛋機 → 掉出一顆 → 點開看是誰 → 就是我／換一顆
-import { $, h } from './util.js?v=202612301244';
-import { CHARS, charById, charSVG } from './chars.js?v=202612301244';
-import { confetti } from './fx.js?v=202612301244';
+import { $, h } from './util.js?v=202612301256';
+import { CHARS, charById, charSVG } from './chars.js?v=202612301256';
+import { confetti } from './fx.js?v=202612301256';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const COLORS = ['#7D3040', '#3F5A3C', '#9A7B4F', '#3F6675', '#9A4A35', '#6F7F6E'];
@@ -11,8 +11,8 @@ const HI = '<path d="M27 40a27 27 0 0 1 20-19" fill="none" stroke="#fff" stroke-
 const half = (d, c, x = '') => `<svg viewBox="0 0 100 100"><path d="${d}" fill="${c}"/>${x}</svg>`;
 const ballHTML = col => `<span class="gc-ball"><span class="b">${half('M4 52a46 46 0 0 0 92 0z', '#FFF6E5', '<path d="M96 52a46 46 0 0 1-46 46a70 70 0 0 0 30-46z" fill="#E6D6B8"/>')}</span><span class="t">${half('M4 50a46 46 0 0 1 92 0z', col, `<path d="M50 4a46 46 0 0 1 46 46H80A70 70 0 0 0 50 4z" fill="#15212a" opacity=".12"/>${HI}<rect x="1" y="46" width="98" height="9" rx="4.5" fill="#fff"/>`)}</span></span>`;
 
-/* 扭蛋機：校園插畫整張當場景，另外疊一塊扭蛋機的部分來搖 */
-const machine = () => `<div class="gc-scene"><img src="img/ui/gacha.webp" alt="榕樹下的扭蛋機"><img class="gc-shake" src="img/ui/mach.webp" alt=""></div>`;
+/* 扭蛋機：校園插畫整張當場景，扭蛋機去背另疊一層，只有它會搖 */
+const machine = () => `<div class="gc-scene"><img src="img/ui/gacha-bg.webp" alt="榕樹下的扭蛋機"><img class="gc-shake" src="img/ui/gacha-mach.webp" alt=""></div>`;
 
 /* draw(first) 回傳 { code, left }；first=true 時已經有角色就直接拿回來。cur 是目前的角色代碼
    完成後 resolve 角色代碼；抽不到（網路或還沒開放）且選擇略過時 resolve null */
