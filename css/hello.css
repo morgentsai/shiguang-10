@@ -12,7 +12,7 @@
 .hl-sun{left:64%;bottom:calc(var(--h)*.5);width:150vmax;height:150vmax;margin:0 0 -75vmax -75vmax;background:radial-gradient(circle,rgba(255,226,160,.95) 0,rgba(255,228,170,.5) 16%,rgba(253,236,205,0) 44%);opacity:0;transform:translateY(16vh) scale(.7);transition:opacity 3s .5s ease,transform 4.5s .3s cubic-bezier(.2,.7,.2,1)}
 .hello.in .hl-sun{opacity:1;transform:none}
 .hl-ray{left:-20%;top:-90%;width:140%;height:175%;background:repeating-conic-gradient(from 150deg at 66% 26%,rgba(255,240,200,0) 0 5deg,rgba(255,238,190,.42) 8deg 10deg,rgba(255,240,200,0) 14deg 17deg);-webkit-mask:radial-gradient(circle at 66% 26%,#000 8%,transparent 62%);mask:radial-gradient(circle at 66% 26%,#000 8%,transparent 62%);opacity:0;transition:opacity 3.5s 1.4s}
-.hello.in .hl-ray{opacity:.75}
+.hello.in .hl-ray{opacity:.5}
 .hl-mist{left:-60%;width:220%;height:62%;background:radial-gradient(closest-side at 28% 55%,rgba(253,243,226,.98),rgba(253,243,226,0)),radial-gradient(closest-side at 62% 42%,rgba(253,243,226,.96),rgba(253,243,226,0)),radial-gradient(closest-side at 82% 66%,rgba(253,243,226,.9),rgba(253,243,226,0))}
 .hl-mist.a{bottom:22%;transition:transform 7s cubic-bezier(.2,.5,.2,1),opacity 5s .4s}.hl-mist.b{bottom:-14%;height:80%;transition:transform 6s cubic-bezier(.2,.5,.2,1),opacity 3.6s .3s}
 .hello.in .hl-mist.a{transform:translateX(16%);opacity:.35}.hello.in .hl-mist.b{transform:translateX(-22%) translateY(12%);opacity:0}
@@ -37,5 +37,5 @@
 .hello.out .hl-txt,.hello.out .hl-go span{opacity:0!important;animation:none!important;transition:opacity .35s}.hello.out .hl-txt{opacity:0}
 .hello.out .hl-veil{opacity:1;transition:opacity .75s .5s ease-in}
 @media (min-width:700px){.hl-cam{--w:max(100vw,113svh)}.hl-art{bottom:auto;top:calc(100% - var(--h)*.72)}.hl-tree{left:0}.hello .hl-txt{height:62%}}
-@media (prefers-reduced-motion:reduce){.hello *,.hello.in *{animation-duration:.6s!important;animation-delay:.1s!important;animation-iteration-count:1!important;transition-duration:.4s!important;transition-delay:0s!important}.hello.out .hl-cam,.hello.out .hl-tree{transform:none}}
+@media (prefers-reduced-motion:reduce){.hello h1 span,.hello p,.hl-go span{animation:none!important;opacity:0;filter:none;background-position:0 0;transition:opacity .8s}.hello.in h1 span,.hello.in p,.hello.in .hl-go span{opacity:1}.hl-cam,.hello.out .hl-cam,.hello.out .hl-tree{transform:none!important}.hl-tree{animation:none!important}}
 @media (min-width:900px) and (orientation:landscape){.hello .hl-txt{left:58vw}}
