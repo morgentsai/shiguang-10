@@ -205,7 +205,7 @@ function photoCallView() {
 }
 function byeView() {
   bg('bye');
-  F.innerHTML = `<div class="t-main bye"><h2>拾起的是光，留下的是我們。</h2><p>大家，下次見。</p></div>`;
+  F.innerHTML = `<div class="t-main bye"><h2>拾起的是光，留下的是我們。</h2><p>餘光未盡，來日再拾。</p></div>`;
 }
 
 if (!skey) F.innerHTML = `<div class="s-pad"><p class="s-mid">請從主辦後台開啟投影頁。</p></div>`;
