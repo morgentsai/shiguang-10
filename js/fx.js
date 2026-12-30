@@ -1,7 +1,7 @@
 // 小型特效：彩帶、數字跳動（不依賴外部套件）
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function confetti({ host = document.body, count = 140, duration = 2600, colors = ['#C8102E', '#F2C47D', '#2F6B4F', '#F7F1E3', '#E06B2E', '#5B8DEF'] } = {}) {
+export function confetti({ host = document.body, count = 140, duration = 2600, colors = ['#9A7B4F', '#D9A79A', '#5E7A4C', '#EADDBF', '#9A4A35', '#3F6675'] } = {}) {
   if (reduce()) return;
   const r = host.getBoundingClientRect ? host.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   const W = host === document.body ? innerWidth : r.width, H = host === document.body ? innerHeight : r.height;

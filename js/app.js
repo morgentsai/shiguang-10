@@ -2,11 +2,13 @@ import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSes
 import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612300249';
 import { renderMeTime } from './metime.js?v=202612300249';
 import { drawCloud10 } from './cloud10.js?v=202612300249';
-import { avatar, avatarSVG } from './avatars.js?v=202612300249';
+import { avatar, avatarSVG, QCOL } from './avatars.js?v=202612300249';
 import { confetti, countUp } from './fx.js?v=202612300249';
 import { playGacha } from './gacha.js?v=202612300249';
 
 const view = $('#view');
+// 頁面底部的校園插畫：full 全景、low 較矮、mist 淡、none 不放
+const scene = s => { document.body.dataset.scene = s; };
 let ev = null, me = getSession(), cleanup = null, waiting = null;
 
 export const SECTIONS = [
@@ -25,7 +27,6 @@ async function boot() {
     syncClock(ev.now);
   } catch (e) { view.innerHTML = `<div class="card center"><h2>無法載入活動</h2><p>${esc(errMsg(e))}</p><button onclick="location.reload()">重試</button></div>`; return; }
   document.title = ev.name;
-  $('#brand').textContent = ev.name;
   if (me) {
     try { const g = await rpc('gacha_me', P()); if (g.code !== me.char) { me.char = g.code; setSession(me); } } catch (e) { if (/AUTH/.test(e.message)) { clearSession(); me = null; } }
   }
@@ -52,12 +53,14 @@ function route() {
   waiting = null;
   const name = (location.hash.replace(/^#\/?/, '').split(/[\/?]/)[0]) || '';
   drawMyLink();
+  document.body.dataset.page = !me && name !== 'metime' ? 'join' : name || 'home';
+  scene({ wall: 'none', album: 'none', my: 'low', quiz: 'low', cloud: 'mist' }[name] || 'full');
   window.scrollTo(0, 0);
   if (!me && name !== 'metime') return renderJoin();
   const r = { '': renderHome, wall: renderWall, album: renderWall, quiz: renderQuiz, metime: renderMe, cloud: renderCloud, my: renderMy }[name] || renderHome;
   const sec = SECTIONS.find(s => s.key === name);
   if (sec && secStatus(name) === 'later') {
-    view.innerHTML = `<div class="card center stack"><div style="font-size:2.4rem">${sec.icon}</div><h2>${esc(sec.title)}</h2><p class="muted">這一區稍後開放，主持人開放後會自動出現。</p><a class="btn ghost" href="#/">回首頁</a></div>`;
+    view.innerHTML = `<div class="center stack waitbox"><h1>${esc(sec.title)}</h1><p>這一區稍後開放，<br>主持人開放後會自動出現。</p><a class="btn ghost" href="#/">回首頁</a></div>`;
     waiting = name; return;
   }
   cleanup = r() || null;
@@ -68,7 +71,7 @@ function route() {
 let gachaBusy = false, gachaSkip = false;
 function drawMyLink() {
   const a = $('#mylink'); a.classList.toggle('hidden', !me);
-  a.innerHTML = `${me?.char ? `<span class="qz-ava xs">${avatarSVG(me.char)}</span>` : ''}我的拾光`;
+  a.innerHTML = `<span class="qz-ava">${me?.char ? avatarSVG(me.char) : ''}</span>`;
 }
 async function openGacha() {
   if (gachaBusy) return; gachaBusy = true;
@@ -80,28 +83,26 @@ async function openGacha() {
 }
 
 /* ---------- 入場 ---------- */
+// 大標用「拾光｜我們的十年」這類有分隔號的名稱拆成兩行
+function heroHTML() {
+  const [a, b] = ((ev.subtitle || '').includes('｜') ? ev.subtitle : '拾光｜我們的十年').split('｜');
+  return `<section class="hero"><h1>${esc(a)}</h1><i class="rule"></i><p class="sub">${esc(b)}</p><p class="uni">逢甲大學通識畢業十週年重聚</p>
+    ${ev.date_text ? `<p class="when">${esc(ev.date_text)}${ev.venue ? '　' + esc(ev.venue) : ''}</p>` : ''}</section>`;
+}
 function renderJoin() {
-  view.innerHTML = `
-  <section class="hero">
-    <div class="en">Ten Years, Still Us.</div>
-    <h1>${esc(ev.name)}</h1>
-    ${ev.subtitle ? `<p>${esc(ev.subtitle)}</p>` : ''}
-    ${ev.date_text ? `<p class="muted">${esc(ev.date_text)}${ev.venue ? '・' + esc(ev.venue) : ''}</p>` : ''}
-  </section>
+  view.innerHTML = `${heroHTML()}
   <form class="card stack" id="jf">
-    <h2>加入拾光</h2>
-    <p class="small muted">免安裝、免登入。名字只輸入一次，切換各區不用重登。</p>
-    <div class="phone-note"><b>📱 請一律使用手機填寫</b>
-      <p>網站是認裝置的。為了活動當天可以順利沿用你的名字、角色和投稿，請用當天會帶來的那支手機填寫，之後也用同一個瀏覽器打開。</p></div>
+    <div class="phone-note"><b>請一律使用手機填寫</b>
+      <p>網站是認裝置的。請用活動當天會帶來的那支手機填寫，之後也用同一個瀏覽器打開，才能沿用你的名字、角色和投稿。</p></div>
     ${ev.needs_entry ? '<label for="ec">入場碼</label><input id="ec" autocomplete="off" required placeholder="工作人員提供的入場碼">' : ''}
-    <label for="nk">你的名字（大家認得出你就好，會顯示在排行榜上）</label><input id="nk" maxlength="12" required>
+    <label for="nk">你的名字</label><input id="nk" maxlength="12" required aria-describedby="nkh"><p class="small muted" id="nkh">大家認得出你就好，會顯示在排行榜上。</p>
     <button type="submit" style="width:100%">進入拾光</button>
     <details class="small"><summary>換手機了？我有恢復碼</summary>
       <div class="row" style="margin-top:8px"><input id="rc" placeholder="6 碼恢復碼" class="grow" autocomplete="off"><button type="button" class="ghost small" id="rcb">恢復身分</button></div>
       <p class="muted">恢復碼請找主辦取得，私人信卡不會跟著轉移。</p>
     </details>
   </form>
-  <p class="center small" style="margin-top:16px"><a href="#/metime">不加入，只想安靜寫一封信給自己 →</a></p>`;
+  <p class="center altlink"><a href="#/metime">不加入，只想安靜寫一封信給自己</a></p>`;
   if (ev.join_paused) $('#jf').insertAdjacentHTML('afterbegin', '<p class="pill later">目前暫停新加入，請找工作人員協助</p>');
   $('#jf').onsubmit = async e => {
     e.preventDefault(); const b = e.submitter; b.disabled = true;
@@ -123,22 +124,11 @@ function recommended() {
 }
 function renderHome() {
   const rec = recommended();
-  view.innerHTML = `
-  <section class="hero">
-    <div class="en">Ten Years, Still Us.</div>
-    <h1>${esc(ev.name)}</h1>
-    ${ev.subtitle ? `<p>${esc(ev.subtitle)}</p>` : ''}
-    ${ev.date_text ? `<p class="muted small">${esc(ev.date_text)}${ev.venue ? '・' + esc(ev.venue) : ''}</p>` : ''}
-    <p class="poem small">有些日子，我們已經記不清楚。<br>有些人，我們很久沒有見面。<br>但那些一起走過的時光，依然留在我們身上。</p>
-    ${ev.intro ? `<p class="small">${esc(ev.intro)}</p>` : ''}
-  </section>
-  ${rec ? `<a class="btn warm recommend" href="#/${rec.key}">現在推薦：${esc(rec.title)} →</a>` : ''}
-  <div class="doors">${SECTIONS.map(s => { const st = secStatus(s.key); return `
-    <a class="door ${st === 'later' ? 'dim' : ''}" href="#/${s.key}">
-      <span class="ic" aria-hidden="true">${s.icon}</span><b>${esc(s.title)}</b><span class="d">${esc(s.desc)}</span>
-      <span class="pill ${st}" style="margin-top:auto;align-self:flex-start">${STATUS_TEXT[st]}</span></a>`; }).join('')}
-  </div>
-  <p class="small muted center" style="margin-top:20px">所有投稿與發言都可以跳過，也可以在「我的拾光」撤下。</p>`;
+  view.innerHTML = `${heroHTML()}
+  ${ev.intro ? `<p class="small center">${esc(ev.intro)}</p>` : ''}
+  <div class="doors">${SECTIONS.map(s => { const st = secStatus(s.key), now = rec?.key === s.key; return `
+    <a class="door ${st === 'later' ? 'dim' : ''} ${now ? 'now' : ''}" href="#/${s.key}"><b>${esc(s.title)}</b><span>${now ? '現在推薦' : STATUS_TEXT[st]}</span></a>`; }).join('')}
+  </div>`;
 }
 
 /* ---------- 匿名留言牆 ---------- */
@@ -165,10 +155,9 @@ function renderWall() {
     Object.entries(drafts).forEach(([k, v]) => { if (v.post) return; if (v.qid) { if ((v.body || '').trim() || (v.title || '').trim()) o[k] = { qid: v.qid, title: v.title || '', body: v.body || '' }; } else if (v.body) o[k] = v.body; });
     localStorage.setItem(dkey, JSON.stringify(o));
   };
-  view.innerHTML = `<h1>那些年，我們的故事</h1>
-   <p class="small muted">投稿時可以選匿名或署名。匿名時大家看不到你的名字，但故事本身仍可能被熟人認出。</p>
-   <div class="tabs big-tabs"><button data-t="wall" class="on">故事牆</button>${ro ? '' : '<button data-t="write">＋投稿故事</button>'}</div><div id="wbody"></div>`;
-  const setTab = t => { tab = t; $$('.tabs.big-tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); draw(); };
+  view.innerHTML = `<div class="whead"><h1>那些年，我們的故事</h1><div class="treeband" aria-hidden="true"></div></div>
+   <div class="tabs big-tabs"><button data-t="wall" class="on">故事牆</button>${ro ? '' : '<button data-t="write">投稿故事</button>'}</div><div id="wbody"></div>`;
+  const setTab = t => { tab = t; $('.whead').classList.toggle('w', t === 'write'); window.scrollTo(0, 0); $$('.tabs.big-tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); draw(); };
   $$('.tabs.big-tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
   let seq = 0, lastSig = '', loaded = false;
   const wbody = $('#wbody'); wbody.innerHTML = '<p class="muted">載入中…</p>';
@@ -225,7 +214,7 @@ function renderWall() {
     box.innerHTML = `<div class="row" style="margin-bottom:12px">
       <select id="wf" class="grow" aria-label="篩選"><option value="">全部</option><option value="__photo">只看有照片的</option><option value="__mine">只看我投稿的</option>${qs.map(q => `<option value="${q.id}">${esc(q.title)}</option>`).join('')}</select>
       <select id="ws" style="width:auto" aria-label="排序"><option value="new">最新</option><option value="random">隨機</option><option value="top">最多共鳴</option></select></div>
-      ${list.length ? `<div class="notes">${list.map(noteHTML).join('')}</div>` : `<div class="card center muted">${filter === '__mine' ? '你還沒有投稿。' : '牆上還沒有故事。'}${ro ? '' : '<br><button class="warm" id="goWrite" style="margin-top:10px">＋投稿故事</button>'}</div>`}`;
+      ${list.length ? `<div class="notes">${list.map(noteHTML).join('')}</div>` : `<div class="card center muted">${filter === '__mine' ? '你還沒有投稿。' : '牆上還沒有故事。'}${ro ? '' : '<br><button class="warm" id="goWrite" style="margin-top:10px">投稿故事</button>'}</div>`}`;
     $('#wf').value = filter; $('#ws').value = sort;
     $('#wf').onchange = e => { filter = e.target.value; draw(); };
     $('#ws').onchange = e => { sort = e.target.value; seed = Math.random(); draw(); };
@@ -296,6 +285,7 @@ function renderWall() {
         <div style="display:flex;flex-direction:column;align-items:flex-start;gap:6px"><b class="small">署名方式</b><div class="seg" role="group" aria-label="署名方式" style="margin-top:6px">
           <button type="button" data-nick="0" class="${opts.nick ? '' : 'on'}" aria-pressed="${!opts.nick}">匿名</button>
           <button type="button" data-nick="1" class="${opts.nick ? 'on' : ''}" aria-pressed="${opts.nick}">署名：${esc(me.nickname || '我')}</button></div></div>
+        <p class="small muted">匿名時大家看不到你的名字，但故事本身仍可能被熟人認出。</p>
         <label class="check"><input type="checkbox" id="o1" ${opts.screen ? 'checked' : ''}> 可以在現場大螢幕播放</label>
         <label class="check"><input type="checkbox" id="o2" ${opts.book ? 'checked' : ''}> 可以收錄到會後紀念冊</label>
       </div>
@@ -307,11 +297,11 @@ function renderWall() {
         ${free ? `<div class="chips free-list" role="group" aria-label="我的自由分享">${fks.map((k, n) => { const x = drafts[k], s = state(k); return `<button type="button" class="chip ${k === dk ? 'on' : ''}" data-fk="${k}">${esc((x.title || '').trim() || `第 ${n + 1} 則（未命名）`)}${s !== 'empty' ? `<span class="dot st-${s}"></span>` : ''}</button>`; }).join('')}<button type="button" class="chip add" id="fnew">＋ 再寫一則</button></div>
           <label class="stack" style="gap:4px"><span class="small"><b>標題</b>（必填，20 字以內）</span><input id="ftitle" maxlength="20" placeholder="例如：那年的宵夜、第一次出國" value="${esc(d.title || '')}"></label>` : ''}
         ${starters.length ? `<div class="chips" role="group" aria-label="點一句當開頭">${starters.map(t => `<button type="button" class="chip st">${esc(t)}</button>`).join('')}</div>` : ''}
-        <div class="row"><label class="btn ghost small" for="qf">📷 ${showPhoto ? '換一張照片' : '加一張照片'}</label><input type="file" id="qf" accept="image/*" class="hidden">
+        <div class="row"><label class="btn ghost small" for="qf">${showPhoto ? '換一張照片' : '加一張照片'}</label><input type="file" id="qf" accept="image/*" class="hidden">
           ${showPhoto ? `<img src="${esc(showPhoto)}" alt="已選的照片" class="qthumb"><button type="button" class="small ghost" id="qfrm" aria-label="移除照片">✕</button>` : `<span class="small muted">${q.min_len ? '照片選填' : '這題放照片就好，也可以補一句'}</span>`}</div>
         <textarea id="qt" maxlength="${q.max_len || 300}" aria-label="你的故事" placeholder="${showPhoto ? '說說這張照片（選填）' : free ? '想分享什麼都可以' : '一句話也可以'}" style="min-height:110px"></textarea>
-        <div class="row"><button type="button" class="ghost small" id="prev" ${i === 0 ? 'disabled' : ''}>← 上一題</button><span class="grow"></span>
-          <button type="button" class="ghost small" id="next">${i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題 →' : '略過這題 →')}</button></div>
+        <div class="row"><button type="button" class="ghost small" id="prev" ${i === 0 ? 'disabled' : ''}>上一題</button><span class="grow"></span>
+          <button type="button" class="ghost small" id="next">${i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題' : '略過這題')}</button></div>
         ${d.post ? `<div class="row small"><span class="muted grow">已送出的故事可以隨時修改，只有你自己能改。</span><button type="button" class="small ghost" id="wd">撤回這則</button></div>`
           : free && (fks.length > 1 || dirty(dk)) ? `<div class="row small"><span class="grow"></span><button type="button" class="small ghost" id="fdel">刪掉這則草稿</button></div>` : ''}
       </form>
@@ -326,7 +316,7 @@ function renderWall() {
       $('.sendbar span').innerHTML = txt;
       const b = $('#sendAll'); b.disabled = !n || busy; b.textContent = busy ? '送出中…' : `送出${n ? ` ${n} 則` : ''}`;
       const tb = $(`.qtab[data-q="${q.id}"]`); if (tb) { const s = tabState(q); tb.classList.remove('st-sent', 'st-draft', 'st-edited', 'st-empty'); tb.classList.add('st-' + s); tb.querySelector('.dot')?.remove(); if (s !== 'empty') tb.insertAdjacentHTML('beforeend', `<span class="dot" aria-label="${STATE[s]}"></span>`); }
-      $('#next').textContent = i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題 →' : '略過這題 →');
+      $('#next').textContent = i === list.length - 1 ? '回到第 1 題' : (filled(d) ? '下一題' : '略過這題');
       const s2 = state(dk), pl = $('#stp');
       if (pl) { pl.textContent = STATE[s2]; pl.className = `pill ${s2 === 'sent' ? 'approved' : 'pending'}`; pl.hidden = s2 === 'empty'; }
       else if (s2 !== 'empty') $('#qform .row.small').insertAdjacentHTML('beforeend', `<span class="pill pending" id="stp">${STATE[s2]}</span>`);
@@ -661,7 +651,6 @@ function popBingo() {
 }
 
 /* ---------- 拾光回憶大挑戰 ---------- */
-const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#26890C', '■']];
 function renderQuiz() {
   let st = null, sending = false, scene = '', editing = false, pickAv = null, pickNick = null, myChoice = null, failed = null, lost = '', shownAt = '';
   view.innerHTML = `<div id="qbody" class="qz"><p class="muted">載入中…</p></div>`;
@@ -695,13 +684,14 @@ function renderQuiz() {
     if (k === scene) return patch();
     scene = k;
     const at = st ? st.status + st.idx : ''; if (at !== shownAt) { shownAt = at; window.scrollTo(0, 0); }   // 換題、揭曉、頒獎時回到最上面
-    if (!st) { b.innerHTML = `<div class="qz-card center"><div class="qz-big">⏳</div><h2>挑戰還沒開始</h2><p class="muted">主持人開場後這裡會自動更新。</p></div>`; return; }
+    const sh = (h, p) => `<div class="center waitbox"><h1>${h}</h1><p>${p}</p></div>`;
+    if (!st) { b.innerHTML = sh('拾光回憶大挑戰', '挑戰還沒開始。<br>主持人開場後這裡會自動更新。'); return; }
     if (!st.joined || editing) return drawJoin(b);
     const q = st.question;
     if (st.status === 'lobby' || !q) return drawLobby(b);
     if (st.status === 'ended') return drawEnd(b);
     if (st.status === 'open') return drawOpen(b, q);
-    if (st.status === 'closed') { b.innerHTML = head(q) + `<div class="qz-card center"><div class="qz-big">⏰</div><h2>時間到！</h2><p class="muted">看大螢幕，答案馬上揭曉。</p></div>`; return; }
+    if (st.status === 'closed') { b.innerHTML = head(q) + sh('時間到！', '看大螢幕，答案馬上揭曉。'); return; }
     if (st.status === 'revealed') return drawReveal(b, q);
   }
   function patch() {
@@ -710,20 +700,19 @@ function renderQuiz() {
     const r = $('#qzRoster'); if (r && st.roster) r.innerHTML = rosterHTML(st.roster);
     const a = $('#qzAns'); if (a) a.textContent = st.answered;
   }
-  const me_ = () => `<span class="qz-ava sm">${avatarSVG(st.my_avatar)}</span><b>${esc(st.my_nick)}</b>`;
-  const head = q => `<div class="qz-head"><span>${q ? (q.usage === 'practice' ? '練習題・不計分' : `第 ${q.number} / ${st.main_q} 題`) : ''}</span><span class="qz-me">${me_()}<span class="qz-score">${(st.my_total || 0).toLocaleString()}</span></span></div>`;
-  const rosterHTML = list => list.slice(0, 40).map(p => `<span class="qz-chip"><span class="qz-ava xs">${avatarSVG(p.avatar)}</span>${esc(p.nick)}</span>`).join('') + (list.length > 40 ? `<span class="qz-chip">＋${list.length - 40}</span>` : '');
+  const head = q => `<div class="qz-head"><span>${q ? (q.usage === 'practice' ? '練習題，不計分' : `第 ${q.number}／${st.main_q} 題`) : ''}</span><span>${(st.my_total || 0).toLocaleString()} 分</span></div>`;
+  const rosterHTML = list => list.slice(0, 40).map(p => `<span class="qz-chip"><span class="qz-ava">${avatarSVG(p.avatar)}</span><span class="n">${esc(p.nick)}</span></span>`).join('') + (list.length > 40 ? `<span class="qz-chip">＋${list.length - 40}</span>` : '');
 
   function drawJoin(b) {
     pickAv = me.char || st.my_avatar || 'a1';
     pickNick = pickNick ?? (st.joined ? st.my_nick : st.default_nick || '');
-    if (st.status === 'ended') { b.innerHTML = `<div class="qz-card center"><h2>這場挑戰已經結束</h2></div>`; return; }
-    b.innerHTML = `<div class="qz-card qz-join">
-      <h2 class="center">${editing ? '換暱稱或角色' : '加入拾光回憶大挑戰'}</h2>
+    if (st.status === 'ended') { b.innerHTML = `<div class="center waitbox"><h1>這場挑戰已經結束</h1></div>`; return; }
+    b.innerHTML = `<div class="qz-join">
+      <h1>${editing ? '換暱稱或角色' : '拾光回憶大挑戰'}</h1>
       <div class="qz-preview"><span class="qz-ava xl pop">${avatarSVG(pickAv)}</span><div class="qz-pname">${esc(pickNick || '你的暱稱')}</div><div class="muted small">${esc(avatar(pickAv).name)}</div></div>
-      <label for="qzNick">遊戲暱稱（會顯示在大螢幕排行榜）</label>
+      <label for="qzNick">遊戲暱稱</label>
       <input id="qzNick" maxlength="12" value="${esc(pickNick)}" placeholder="例如：沙龍小天王">
-      <button type="button" id="qzRoll" class="ghost" style="width:100%;margin-top:12px">${me.char ? '角色換一顆扭蛋' : '抽一顆扭蛋當角色'}</button>
+      <button type="button" id="qzRoll" class="ghost" style="width:100%;margin-top:14px">${me.char ? '換一顆扭蛋' : '抽一顆扭蛋當角色'}</button>
       <button id="qzGo" class="qz-btn">${editing ? '儲存' : '就是我了，加入！'}</button>
       ${editing ? '<button id="qzCancel" class="ghost" style="width:100%;margin-top:8px">取消</button>' : ''}
       ${!st.joined && st.status !== 'lobby' && st.idx >= 0 ? '<p class="small muted center">遊戲進行中，加入後從下一題開始作答。</p>' : ''}
@@ -739,14 +728,14 @@ function renderQuiz() {
     $('#qzCancel') && ($('#qzCancel').onclick = () => { editing = false; scene = ''; draw(); });
   }
   function drawLobby(b) {
-    b.innerHTML = `<div class="qz-card center qz-lobby">
-      <div class="qz-ava xl bob">${avatarSVG(st.my_avatar)}</div>
-      <h2 style="margin:.4em 0 0">${esc(st.my_nick)}</h2>
+    b.innerHTML = `<div class="center qz-lobby">
+      <div class="qz-ava xl">${avatarSVG(st.my_avatar)}</div>
+      <h2>${esc(st.my_nick)}</h2>
       <p class="qz-ok">你已進入遊戲！</p>
-      <div class="qz-count"><b id="qzPlayers">${st.players}</b><span>位玩家已加入</span></div>
-      <p class="muted small">看大螢幕，主持人開始後題目會出現在這裡。</p>
-      <button class="ghost small" id="qzEdit">換暱稱或角色</button></div>
-      <div class="qz-roster" id="qzRoster">${rosterHTML(st.roster || [])}</div>`;
+      <div class="qz-count"><b id="qzPlayers">${st.players}</b><span>位玩家已加入</span></div></div>
+      <div class="qz-roster" id="qzRoster">${rosterHTML(st.roster || [])}</div>
+      <p class="muted small center">看大螢幕，主持人開始後題目會出現在這裡。</p>
+      <p class="center"><button class="ghost small" id="qzEdit">換暱稱或角色</button></p>`;
     $('#qzEdit').onclick = () => { editing = true; pickAv = st.my_avatar; pickNick = st.my_nick; scene = ''; draw(); };
   }
   function drawOpen(b, q) {
@@ -754,20 +743,20 @@ function renderQuiz() {
     if (my) {
       const i = q.options.findIndex(o => o.id === my);
       if (!confirmed()) {
-        b.innerHTML = head(q) + `<div class="qz-locked qz-sending" role="status" style="--c:${QCOL[i]?.[0] || '#333'}"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><h2>送出中…</h2><p>${esc(q.options[i]?.text || '')}</p><p class="small" id="qzSlow"></p></div>`;
+        b.innerHTML = head(q) + `<div class="qz-lock qz-sending" role="status" style="--c:${QCOL[i]?.[0] || '#333'}"><h1>送出中…</h1><div class="qz-locked"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><p class="${[...(q.options[i]?.text || '')].length > 7 ? 't' : ''}">${esc(q.options[i]?.text || '')}</p></div><p class="small" id="qzSlow"></p></div>`;
         return;
       }
-      b.innerHTML = head(q) + `<div class="qz-locked" style="--c:${QCOL[i]?.[0] || '#333'}"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><h2>答案已鎖定！</h2><p>${esc(q.options[i]?.text || '')}</p><p class="small">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p></div>`;
+      b.innerHTML = head(q) + `<div class="qz-lock" style="--c:${QCOL[i]?.[0] || '#333'}"><h1>答案已鎖定！</h1><div class="qz-locked"><div class="qz-shape">${QCOL[i]?.[1] || ''}</div><p class="${[...(q.options[i]?.text || '')].length > 7 ? 't' : ''}">${esc(q.options[i]?.text || '')}</p></div><p class="small muted">已作答 <span id="qzAns">${st.answered}</span>／${st.players} 人</p></div>`;
       return;
     }
     const remain = st.deadline ? Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000) : 0;
-    b.innerHTML = head(q) + `<div class="qz-q">${q.voided ? '<span class="pill later">此題作廢</span>' : ''}<h2>${esc(q.prompt)}</h2>
-        ${q.image_url ? `<img src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
-        <div class="qz-timer"><i id="qzBar" style="width:${Math.min(100, (remain / q.seconds) * 100)}%"></i><span id="qzSec">${st.paused ? '⏸' : Math.ceil(remain)}</span></div></div>
-      ${failMsg() ? `<div class="qz-fail" role="alert">⚠️ ${esc(failMsg())}</div>` : ''}
-      ${st.can_answer ? `<div class="qz-opts n${q.options.length}">${q.options.map((o, i) => `<button data-o="${esc(o.id)}" style="--c:${QCOL[i][0]}"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`
-        : `<div class="qz-card center muted">${remain <= 0 ? '時間到！看大螢幕，答案馬上揭曉。' : st.paused ? '主持人暫停中，請稍等。' : '你是中途加入的，從下一題開始作答。'}</div>`}
-      <p class="center small muted">已作答 <b id="qzAns">${st.answered}</b> / ${st.players} 人</p>`;
+    b.innerHTML = head(q) + `<div class="qz-q"><h2>${q.voided ? '<span class="pill later">此題作廢</span><br>' : ''}${esc(q.prompt)}</h2>
+        <div class="qz-ring" id="qzBar" style="--p:${Math.min(100, (remain / q.seconds) * 100)}"><span id="qzSec">${st.paused ? '暫停' : Math.ceil(remain)}</span></div></div>
+      ${q.image_url ? `<img class="qz-img" src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
+      ${failMsg() ? `<div class="qz-fail" role="alert">${esc(failMsg())}</div>` : ''}
+      ${st.can_answer ? `<div class="qz-opts n${q.options.length}${q.options.some(o => [...(o.text || '')].length > 7) ? ' long' : ''}">${q.options.map((o, i) => `<button data-o="${esc(o.id)}" style="--c:${QCOL[i][0]}"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></button>`).join('')}</div>`
+        : `<div class="qz-card center">${remain <= 0 ? '時間到！看大螢幕，答案馬上揭曉。' : st.paused ? '主持人暫停中，請稍等。' : '你是中途加入的，從下一題開始作答。'}</div>`}
+      <p class="center small muted">已作答 <span id="qzAns">${st.answered}</span>／${st.players} 人</p>`;
     $$('[data-o]', b).forEach(x => x.onclick = async () => {
       if (sending) return; sending = true;
       const c = x.dataset.o, key = qid(), end = Date.parse(st.deadline) + 12000;
@@ -801,20 +790,19 @@ function renderQuiz() {
     const move = st.my_prev_rank && st.my_rank ? st.my_prev_rank - st.my_rank : 0;
     const ci = q.options.findIndex(o => o.id === q.correct);
     b.innerHTML = head(q) + `<div class="qz-result ${a ? (ok ? 'ok' : 'no') : 'none'}">
-        <div class="qz-big">${a ? (ok ? '🎉' : '💪') : '⌛'}</div>
-        <h2>${a ? (ok ? '答對了！' : '差一點！') : lost === qid() ? '答案沒有送到' : '這題沒有作答'}</h2>${!a && lost === qid() ? '<p>剛才網路不穩，這題沒有收到你的答案。請跟主持人說一聲。</p>' : ''}
+        <h1>${a ? (ok ? '答對了！' : '差一點！') : lost === qid() ? '答案沒有送到' : '這題沒有作答'}</h1>${!a && lost === qid() ? '<p>剛才網路不穩，這題沒有收到你的答案。請跟主持人說一聲。</p>' : ''}
         ${ok && !practice ? `<div class="qz-plus">+<span id="qzPts">0</span></div>` : ''}
         ${practice ? '<p>練習題不計分，正式開始後就要搶快囉！</p>' : `<p class="qz-rank">${st.my_rank ? `目前第 <b>${st.my_rank}</b> 名` : ''}${move > 0 ? ` <span class="up">▲ ${move}</span>` : move < 0 ? ` <span class="down">▼ ${-move}</span>` : ''}</p>`}
       </div>
       <div class="qz-card"><div class="small muted">正確答案</div><div class="qz-correct" style="--c:${QCOL[ci]?.[0]}"><span class="qz-shape">${QCOL[ci]?.[1] || ''}</span>${esc(q.options[ci]?.text || '')}</div>
-        ${q.story ? `<p style="margin:.6em 0 0;font-family:var(--serif)">${esc(q.story)}</p>` : ''}</div>
+        ${q.story ? `<p class="qz-story">${esc(q.story)}</p>` : ''}</div>
       ${!practice && st.top?.length ? `<h3>本題後排行榜</h3><ol class="qz-board">${st.top.map(r => `<li class="${r.member_id === me.member_id ? 'me' : ''}"><b>${r.rank}</b><span class="qz-ava xs">${avatarSVG(r.avatar)}</span><span class="grow">${esc(r.nick)}</span><span>${r.total.toLocaleString()}</span></li>`).join('')}</ol>` : ''}`;
     if (ok && !practice) { countUp($('#qzPts'), 0, pts, 900); confetti({ count: 90 }); navigator.vibrate?.([40, 60, 40]); }
   }
   function drawEnd(b) {
-    const r = st.my_rank, medal = r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : '🎓';
-    b.innerHTML = `<div class="qz-card center qz-final"><div class="qz-ava xl bob">${avatarSVG(st.my_avatar)}</div><div class="qz-big">${medal}</div>
-      <h2>${r ? `第 ${r} 名` : '挑戰結束'}</h2><div class="qz-plus"><span id="qzTot">0</span> 分</div><p class="muted">謝謝你一起回到那些年！</p></div>
+    const r = st.my_rank; document.body.dataset.scene = 'full';
+    b.innerHTML = `<div class="center qz-final"><div class="wreath"><span class="qz-ava">${avatarSVG(st.my_avatar)}</span></div>
+      <h1>${r ? `第 ${r} 名` : '挑戰結束'}</h1><div class="qz-tot"><span id="qzTot">0</span> 分</div><p class="muted">謝謝你一起回到那些年！</p></div>
       ${st.top?.length ? `<h3>最終排行榜</h3><ol class="qz-board">${st.top.map(x => `<li><b>${x.rank}</b><span class="qz-ava xs">${avatarSVG(x.avatar)}</span><span class="grow">${esc(x.nick)}</span><span>${x.total.toLocaleString()}</span></li>`).join('')}</ol>` : ''}`;
     countUp($('#qzTot'), 0, st.my_total || 0, 1400);
     if (r && r <= 3) confetti({ count: 180, duration: 3200 });
@@ -824,7 +812,7 @@ function renderQuiz() {
   const tick = setInterval(() => {
     if (st?.status === 'open' && st.deadline && !st.paused) {
       const q = st.question; const remain = Math.max(0, (Date.parse(st.deadline) - serverNow()) / 1000);
-      const bar = $('#qzBar'); if (bar) bar.style.width = Math.min(100, (remain / q.seconds) * 100) + '%';
+      const bar = $('#qzBar'); if (bar) bar.style.setProperty('--p', Math.min(100, (remain / q.seconds) * 100));
       const s = $('#qzSec'); if (s) s.textContent = Math.ceil(remain);
       if (remain <= 0 && st.can_answer) { st.can_answer = false; scene = ''; draw(); }
       if (chosen() || remain <= 0) ask(5000);   // 作答後慢慢更新已作答人數，也避免漏掉揭曉
@@ -857,17 +845,17 @@ function renderCloud() {
     sig = s2;
     const sugg = ['青春', '歸屬', '勇氣', '家', '成長', '陪伴'];
     box.innerHTML = `<div class="card stack">
-      <p style="font-family:var(--serif);font-size:1.15rem">${esc(st.question)}</p>
+      <h2 class="cq">${esc(st.question)}</h2>
       ${st.locked ? `<p>${st.mine ? `你留下的詞：<b>${esc(st.mine)}</b>` : '這一輪已截止。'}</p>` : ro ? '' : `
       <form id="cf" class="row"><input id="cw" class="grow" aria-describedby="cwn" placeholder="一個詞（1–8 字）" value="${esc(st.mine || '')}" aria-label="你的詞"><button>${st.mine ? '修改' : '送出'}</button></form>
       <p class="small muted" id="cwn" role="status"></p>
       <div class="topics">${sugg.map(s => `<button type="button" data-s="${s}" class="small">${s}</button>`).join('')}</div>
       <p class="small muted">你的詞會匿名用於投影、海報與電子紀念冊，不會顯示名字。截止前都可以修改。</p>
       ${st.mine ? `<p class="small">目前的詞：<b>${esc(st.mine)}</b>　<button type="button" class="small ghost" id="cdel">撤回</button></p>` : ''}`}
-      <p class="center"><b>已有 <span id="ccount">${st.count}</span> 位夥伴留下一個詞</b></p>
+      <p class="center muted">已有 <span id="ccount">${st.count}</span> 位夥伴留下一個詞</p>
     </div>
-    ${st.revealed ? `<div class="cloudbox" style="margin-top:12px"><canvas id="cv" width="1080" height="1350" aria-label="數字 10 文字雲"></canvas></div>
-      <div class="row" style="justify-content:center;margin-top:10px"><button id="cdl">下載紀念海報（4:5 PNG）</button></div>
+    ${st.revealed ? `<div class="cloudbox"><canvas id="cv" width="1080" height="1000" role="img" aria-label="數字 10 文字雲"></canvas></div>
+      <div class="row" style="justify-content:center;margin-top:10px"><button id="cdl">下載紀念海報</button></div>
       <details class="small"><summary>文字清單</summary><p>${st.words.map(w => `${esc(w.w)} ×${w.n}`).join('、')}</p></details>` : `<p class="small muted center">文字雲會在活動最後一起揭曉。</p>`}`;
     // 超過 8 個字不截斷，直接提醒並擋下（算法和伺服器一致）
     const MAX = 8, clen = () => [...$('#cw').value.normalize('NFKC').trim().replace(/\s+/g, ' ')].length;
@@ -888,8 +876,16 @@ function renderCloud() {
     $$('[data-s]', box).forEach(b => b.onclick = () => { $('#cw').value = b.dataset.s; count(); $('#cw').focus(); });
     $('#cdel') && ($('#cdel').onclick = async () => { try { await rpc('cloud_withdraw', P()); load(); } catch (e) { toast(errMsg(e), 'err'); } });
     if (st.revealed) {
-      const c = $('#cv'); drawCloud10(c, st.words, { seed: st.seed, title: ev.name, footer: ev.date_text });
-      $('#cdl').onclick = () => c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '我們的十年_數字10海報.png'; a.click(); }, 'image/png');
+      scene('low'); drawCloud10($('#cv'), st.words, { seed: st.seed, bg: null, range: [0.02, 0.98] });
+      $('#cdl').onclick = async e => {
+        const btn = e.currentTarget; btn.disabled = true; btn.textContent = '製作中…';
+        try {
+          const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+          await drawCloud10(c, st.words, { seed: st.seed, title: ev.name, footer: ev.date_text, art: 'img/ui/wide.webp' });
+          const b = await new Promise(r => c.toBlob(r, 'image/png')), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '我們的十年_數字10海報.png'; a.click();
+        } catch (err) { toast('海報製作失敗，請再試一次', 'err'); }
+        btn.disabled = false; btn.textContent = '下載紀念海報';
+      };
     }
   }
   load();
@@ -907,7 +903,7 @@ function renderMy() {
     const qt = id => qs.find(q => q.id === id)?.title || '';
     if (!$('#mbody')) return;
     const b = d.bingo, q = d.quiz;
-    $('#mbody').innerHTML = `<div class="card mychar"><span class="qz-ava lg">${avatarSVG(me.char)}</span><div class="grow"><b>${esc(d.nickname)}</b><div class="small muted">${me.char ? esc(avatar(me.char).name) : '還沒抽扭蛋'}</div></div><button class="small ghost" id="myRoll">${me.char ? '換一顆' : '抽扭蛋'}</button></div>
+    $('#mbody').innerHTML = `<div class="mychar"><span class="qz-ava lg">${me.char ? avatarSVG(me.char) : ''}</span><div class="grow"><b>${esc(d.nickname)}</b><div class="small muted">${me.char ? esc(avatar(me.char).name) : '還沒抽扭蛋'}</div></div><button class="small ghost" id="myRoll">${me.char ? '換一顆' : '抽扭蛋'}</button></div>
       <div class="card stack" style="margin-top:12px"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div style="border-bottom:1px dashed var(--line);padding-bottom:8px">
         <div class="row small"><span class="pill ${p.status}">${ST[p.status] || p.status}</span><span class="muted">${esc(qt(p.question_id))}${p.title ? `・「${esc(p.title)}」` : ''}・${fmtTime(p.at)}</span></div>
         ${p.thumb ? `<img src="${esc(publicUrl(p.thumb))}" alt="" class="qthumb">` : ''}<div style="white-space:pre-wrap">${esc(p.body)}</div>
@@ -915,7 +911,7 @@ function renderMy() {
         <a href="#/wall?edit=${p.id}">修改</a><button class="small ghost" data-wd="${p.id}">撤回</button></div></div>`).join('') : '<p class="muted small">還沒有投稿。</p>'}</div>
       <div class="card" style="margin-top:12px"><h2>我的詞</h2><p>${d.word ? esc(d.word) : '<span class="muted">還沒留下</span>'}</p></div>
       <div class="card" style="margin-top:12px"><h2>遊戲紀錄</h2>
-        <p>拾光回憶大挑戰：${q ? `${q.total} 分${q.rank ? `・第 ${q.rank} 名` : ''}` : '尚未開場'}</p></div>
+        <p>拾光回憶大挑戰：${q ? `${q.total.toLocaleString()} 分${q.rank ? `，第 ${q.rank} 名` : ''}` : '尚未開場'}</p></div>
       <p class="small muted" style="margin-top:16px">其他人無法從這裡查出匿名作者。Me Time 的信只在你的手機，不在這裡。</p>
       <button class="ghost small" id="logout">在這台裝置登出</button>`;
     $$('[data-wd]').forEach(x => x.onclick = async () => { if (!confirm('撤回這則故事？投影與牆上都會立即移除。')) return; try { await rpc('wall_withdraw', P({ p_post: x.dataset.wd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });

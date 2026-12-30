@@ -27,3 +27,6 @@ const MAP = Object.fromEntries(AVATARS.map(a => [a.id, a]));
 // 扭蛋角色（g1–g96）優先；舊的動物頭像（a1–a12）保留給還沒抽扭蛋的人
 export const avatar = id => { const c = charById(id); return c ? { id, name: c.name, bg: c.bg, get svg() { return charSVG(c); } } : MAP[id] || MAP.a1; };
 export const avatarSVG = id => avatar(id).svg;
+// 四個選項的顏色與形狀（手機和投影共用，和照片題圖片的外框色一致）
+const shape = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg>`;
+export const QCOL = [['#3F5A3C', shape('M12 3 22 21H2z')], ['#8A6840', shape('M12 1.5 22.5 12 12 22.5 1.5 12z')], ['#9A4A35', shape('M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19z')], ['#3F6675', shape('M3.5 3.5h17v17h-17z')]];

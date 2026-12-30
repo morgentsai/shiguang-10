@@ -2,10 +2,9 @@ import { loadFonts } from './util.js?v=202612300249';
 // 數字「10」文字雲：大家的詞密密填滿 10 的形狀。寫的人越多，字越大越深；空隙再用小字補滿。
 // 10 的輪廓用幾何圖形畫，不依賴裝置字型，所以手機、電腦、投影看到的形狀一致。
 function rng(seed) { let a = seed >>> 0 || 1; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const MAIN = ['#153E38', '#A24629', '#2A5A52', '#8A5A1E', '#B8673F', '#3B6E63'];
-const SOFT = ['#6F978D', '#C98E6E', '#B09A6C', '#8DAFA6', '#A8735A', '#7E9C8F', '#C7A27C'];
-const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
-const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif';
+const MAIN = ['#2F4A3A', '#9A4A35', '#3F6675', '#8A6840', '#4F6B3C', '#7D3040'];
+const SOFT = ['#7F9680', '#C08A78', '#B79E74', '#86A2AC', '#A98F6C', '#94A888', '#B4848C'];
+const FONT = '"Noto Serif TC","Songti TC","PMingLiU",serif';
 const isCJK = s => /^[\u3400-\u9fff\uf900-\ufaff]+$/.test(s);
 
 // 畫出 10 的形狀（cx, cy 為中心、h 為數字高度）
@@ -22,34 +21,30 @@ function shape10(c, cx, cy, h) {
   return total;
 }
 
-export async function drawCloud10(canvas, words, { seed = 1, title = '', footer = '', bg = '#FBF6EB', fullscreen = false } = {}) {
+export async function drawCloud10(canvas, words, { seed = 1, title = '', footer = '', bg = '#FCEFD9', range = null, art = '' } = {}) {
   const text = (words || []).map(w => w.w).join('') + footer + '位夥伴・個詞｜留下你的一個，起拼成0123456789TEN YEARS, STILL US.';
-  await loadFonts([['700 40px "Noto Sans TC"', text], ['500 40px "Noto Sans TC"', text], ['700 40px "Noto Serif TC"', title]]);
+  await loadFonts([['700 40px "Noto Serif TC"', text + title], ['500 40px "Noto Serif TC"', text]]);
   const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d');
   const rand = rng(seed);
-  // 背景：米色紙感＋淡淡暈光
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W / 2, H * 0.5, 0, W / 2, H * 0.5, Math.max(W, H) * 0.7);
-  glow.addColorStop(0, 'rgba(255,255,255,.55)'); glow.addColorStop(1, 'rgba(226,213,190,.35)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  // range：只畫 10（上下界比例），背景可透明，底下放插畫；沒有 range 時畫完整海報
+  const fullscreen = !!range;
+  if (bg) { ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H); }
+  else ctx.clearRect(0, 0, W, H);
+  if (art) try { const im = new Image(); im.src = art; await im.decode(); const ah = W * im.height / im.width; ctx.drawImage(im, 0, H - ah, W, ah); } catch {}
 
-  const top = fullscreen ? H * 0.06 : H * 0.17, bottom = fullscreen ? H * 0.94 : H * 0.86;
+  const top = H * (range ? range[0] : 0.155), bottom = H * (range ? range[1] : 0.7);
   let h = bottom - top; if (h * 1.16 > W * 0.9) h = W * 0.9 / 1.16;
   const cy = (top + bottom) / 2;
 
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (!fullscreen) {
-    ctx.fillStyle = '#A24629'; ctx.font = `700 ${Math.round(W * 0.02)}px ${FONT}`;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(W * 0.006)}px`;
-    ctx.fillText('TEN YEARS, STILL US.', W / 2, H * 0.055);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    if (title) { ctx.fillStyle = '#153E38'; ctx.font = `700 ${Math.round(W * 0.046)}px ${SERIF}`; ctx.fillText(title, W / 2, H * 0.105, W * 0.9); }
+    if (title) { ctx.fillStyle = '#2F4A3A'; ctx.font = `700 ${Math.round(W * 0.05)}px ${FONT}`; ctx.fillText(title, W / 2, H * 0.085, W * 0.88); }
   }
   const total = (words || []).reduce((s, w) => s + (w.n || 0), 0);
   if (!fullscreen) {
     const line = [total ? `${total} 位夥伴・${words.length} 個詞` : '', footer].filter(Boolean).join('　｜　');
-    ctx.strokeStyle = 'rgba(21,62,56,.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W * 0.38, H * 0.915); ctx.lineTo(W * 0.62, H * 0.915); ctx.stroke();
-    ctx.fillStyle = '#5E5D56'; ctx.font = `500 ${Math.round(W * 0.024)}px ${FONT}`; ctx.fillText(line, W / 2, H * 0.948, W * 0.9);
+    ctx.strokeStyle = 'rgba(154,123,79,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(W * 0.38, H * 0.735); ctx.lineTo(W * 0.62, H * 0.735); ctx.stroke();
+    ctx.fillStyle = '#6F7F6E'; ctx.font = `500 ${Math.round(W * 0.024)}px ${FONT}`; ctx.fillText(line, W / 2, H * 0.765, W * 0.9);
   }
 
   // 遮罩（降解析度計算）
@@ -66,10 +61,10 @@ export async function drawCloud10(canvas, words, { seed = 1, title = '', footer 
   const sumIn = (x0, y0, x1, y1) => I[y1 * (mw + 1) + x1] - I[y0 * (mw + 1) + x1] - I[y1 * (mw + 1) + x0] + I[y0 * (mw + 1) + x0];
 
   // 極淡的 10 底色，讓輪廓更清楚
-  ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = '#153E38'; shape10(ctx, W / 2, cy, h); ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.fillStyle = '#2F4A3A'; shape10(ctx, W / 2, cy, h); ctx.restore();
 
   if (!words || !words.length) {
-    ctx.fillStyle = '#A24629'; ctx.font = `700 ${Math.round(W * 0.04)}px ${FONT}`; ctx.fillText('留下你的一個詞，一起拼成 10', W / 2, cy); return;
+    ctx.fillStyle = '#8A6840'; ctx.font = `700 ${Math.round(W * 0.04)}px ${FONT}`; ctx.fillText('留下你的一個詞，一起拼成 10', W / 2, cy); return;
   }
 
   const occ = new Uint8Array(mw * mh);

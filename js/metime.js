@@ -99,31 +99,33 @@ export function renderMeTime(view, ctxInfo) {
 
   function draw() {
     if (st.step === 'intro') {
-      view.innerHTML = `<div class="stack center" style="padding-top:24px">
-        <div class="en" style="font-family:var(--serif);font-style:italic;color:var(--orange)">A Message From My Younger Self</div>
-        <h1>來自十年前的我</h1>
-        <p style="font-family:var(--serif);line-height:2.2;color:var(--green2)">先把時間留給自己。<br>試著回想十年前，那個還在通識的你。<br>那時候的你喜歡什麼？相信什麼？對未來有什麼想像？<br>如果那個你能走過這十年，看見你一路經歷的事，<br>你覺得，當年的自己會想對現在的你說些什麼？</p>
-        <button id="go" class="warm">開始與自己對話</button>
-        <p class="small muted">這封信不用交，也不會投影。所有內容只在你的手機上，不會上傳。</p>
-        <button class="ghost small" id="skip">略過引導</button></div>`;
-      $('#go').onclick = $('#skip').onclick = () => { st.step = 'write'; draw(); };
+      document.body.dataset.scene = 'full';
+      view.innerHTML = `<div class="center mt-intro"><h1>來自十年前的我</h1>
+        <p class="poem">先把時間留給自己。<br>試著回想十年前，<br>那個還在通識的你。</p>
+        <p class="poem s">那時候的你喜歡什麼？相信什麼？<br>如果那個你能走過這十年，<br>會想對現在的你說些什麼？</p>
+        <button id="go" class="wide">開始與自己對話</button>
+        <p class="small muted">這封信只在你的手機上，不會上傳。</p></div>`;
+      $('#go').onclick = () => { st.step = 'write'; draw(); };
       return;
     }
     if (st.step === 'write') {
+      document.body.dataset.scene = 'low';
       view.innerHTML = `<h1>寫給今天的自己</h1>
-      <div class="card stack">
-        <label for="mh">信首（可修改或清空）</label><input id="mh" value="${esc(st.head)}">
-        <label for="mb">正文（建議 60–180 字）</label><textarea id="mb" class="letter">${esc(st.body)}</textarea>
-        <div class="row small muted" style="justify-content:space-between"><span id="mc"></span><button type="button" class="small ghost" id="idea">給我一點靈感</button></div>
-        <div id="ideaBox"></div>
-        <label for="ms">落款</label><input id="ms" value="${esc(st.sign)}">
+      <div class="paper">
+        <input id="mh" value="${esc(st.head)}" aria-label="信首（可修改或清空）">
+        <textarea id="mb" class="letter" aria-label="正文" placeholder="建議寫 60 到 180 字">${esc(st.body)}</textarea>
+        <input id="ms" value="${esc(st.sign)}" aria-label="落款">
+        <input id="mnick" value="${esc(st.nick)}" placeholder="署名（選填）" aria-label="署名" class="${st.showNick ? '' : 'hidden'}">
+      </div>
+      <p class="small muted center" id="mc" role="status"></p>
+      <div id="ideaBox"></div>
+      <div class="two"><button type="button" class="ghost" id="idea">給我一點靈感</button><button id="next">挑選卡面風格</button></div>
+      <div class="stack mt-opts">
         <label class="check"><input type="checkbox" id="mn" ${st.showNick ? 'checked' : ''}> 在卡上署名</label>
-        <input id="mnick" value="${esc(st.nick)}" placeholder="署名（選填）" class="${st.showNick ? '' : 'hidden'}">
         <label class="check"><input type="checkbox" id="mp" ${st.persist ? 'checked' : ''}> 在這台裝置暫存文字 24 小時（共用手機請勿勾選）</label>
-        <div class="row"><button id="next" class="grow">挑選卡面風格 →</button><button class="ghost small" id="clr">清除草稿</button></div>
-        <p class="small muted">預設只存在記憶體，離開頁面會遺失。</p>
+        <p class="small muted">沒有勾選的話，離開頁面內容就會消失。<button class="link" id="clr">清除草稿</button></p>
       </div>`;
-      const cnt = () => { const n = [...$('#mb').value.trim()].length; $('#mc').textContent = `${n} 字${n > 0 && n < 60 ? '（可以再多寫一點）' : n > 180 ? '（字數較多，會自動縮小字級或建議分頁）' : ''}`; };
+      const cnt = () => { const n = [...$('#mb').value.trim()].length; $('#mc').textContent = !n ? '' : `${n} 字${n > 0 && n < 60 ? '（可以再多寫一點）' : n > 180 ? '（字數較多，會自動縮小字級或建議分頁）' : ''}`; };
       const sync = () => { st.head = $('#mh').value; st.body = $('#mb').value; st.sign = $('#ms').value; st.nick = $('#mnick').value; st.showNick = $('#mn').checked; save(); };
       $$('input,textarea', view).forEach(i => i.addEventListener('input', () => { sync(); cnt(); }));
       $('#mn').onchange = () => { sync(); $('#mnick').classList.toggle('hidden', !st.showNick); };
@@ -139,20 +141,21 @@ export function renderMeTime(view, ctxInfo) {
       return;
     }
     if (st.step === 'style') {
+      document.body.dataset.scene = 'none';
       view.innerHTML = `<h1>挑選風格</h1>
         <div class="styles">${STYLES.map(s => `<button data-s="${s.key}" class="${st.style === s.key ? 'on' : ''}"><canvas width="180" height="320" data-th="${s.key}"></canvas><span class="small">${s.name}</span></button>`).join('')}</div>
         <div id="photoBox" class="card stack ${st.style === 'photo' ? '' : 'hidden'}" style="margin-top:10px">
           <p class="small">從你的手機選一張照片當背景，只在本機處理，不會上傳。</p><input type="file" accept="image/*" id="mf">
           <div class="row small"><label>縮放 <input type="range" id="zm" min="1" max="2.5" step="0.05" value="${photo?._zoom || 1}"></label><label>左右 <input type="range" id="dx" min="-0.4" max="0.4" step="0.01" value="${photo?._dx || 0}"></label><label>上下 <input type="range" id="dy" min="-0.4" max="0.4" step="0.01" value="${photo?._dy || 0}"></label></div></div>
-        <div class="card stack" style="margin-top:10px">
-          <div class="row"><span class="small">字級</span><div class="seg">${[['s', '小'], ['m', '中'], ['l', '大']].map(([k, t]) => `<button data-f="${k}" class="${st.fontSize === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-            <span class="small">位置</span><div class="seg">${[['top', '上'], ['center', '中'], ['bottom', '下']].map(([k, t]) => `<button data-p="${k}" class="${st.pos === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+        <div class="stack mt-set">
+          <div class="row" style="justify-content:center"><div class="seg" role="group" aria-label="字級">${[['s', '小'], ['m', '中'], ['l', '大']].map(([k, t]) => `<button data-f="${k}" class="${st.fontSize === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+            <div class="seg" role="group" aria-label="文字位置">${[['top', '上'], ['center', '中'], ['bottom', '下']].map(([k, t]) => `<button data-p="${k}" class="${st.pos === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
           <label class="check"><input type="checkbox" id="dk" ${st.dark ? 'checked' : ''}> 背景調暗</label>
           <label class="check"><input type="checkbox" id="sd" ${st.showDate ? 'checked' : ''}> 顯示活動日期與紀念標誌</label>
         </div>
         <div class="preview-box" style="margin-top:12px"><canvas id="pv"></canvas></div>
         <p class="small muted center" id="pvmsg"></p>
-        <div class="row" style="margin-top:12px"><button class="ghost" id="back">← 重新編輯</button><button id="dl" class="warm grow">下載紀念卡</button></div>
+        <div class="row" style="margin-top:12px"><button class="ghost" id="back">重新編輯</button><button id="dl" class="grow">下載紀念卡</button></div>
         <div id="dlmore"></div>`;
       const thumbs = () => $$('[data-th]').forEach(c => { const x = c.getContext('2d'); drawBg(x, 180, 320, c.dataset.th, photo, false); if (c.dataset.th === 'photo' && !photo) { x.fillStyle = '#fff'; x.font = '16px sans-serif'; x.textAlign = 'center'; x.fillText('選自己的照片', 90, 165); } });
       thumbs(); imgReady.then(thumbs);

@@ -1,11 +1,12 @@
 import { rpc, EVENT, publicUrl, startRealtime, onPulse, gate, syncClock, serverNow } from './api.js?v=202612300249';
 import { $, $$, esc, shuffle } from './util.js?v=202612300249';
-import { avatarSVG } from './avatars.js?v=202612300249';
+import { avatarSVG, QCOL } from './avatars.js?v=202612300249';
 import { confetti, countUp } from './fx.js?v=202612300249';
 import { drawCloud10 } from './cloud10.js?v=202612300249';
 
 const skey = new URLSearchParams(location.search).get('k') || '';
 const F = $('#frame');
+const bg = k => { F.dataset.bg = k; };   // 每個模式的背景插畫，見 css/screen.css
 let slideSecs = 0;
 let st = null, slideTimer = null, tick = null, deck = [], lastMode = null, lastSig = '';
 const playerUrl = location.href.replace(/screen\.html.*$/, '') + (EVENT === 'shiguang' ? '' : '?e=' + EVENT);
@@ -30,10 +31,10 @@ const ask = gate(load, 300, 0);
 const foot = () => `<div class="s-foot"><span>${esc(st?.name || '')}</span><span>${esc(st?.date_text || '')}</span></div>`;
 function titleView() {
   clearTimers();
-  F.innerHTML = `<div class="s-pad"><div class="s-row"><div style="flex:1"><div class="s-en">Ten Years, Still Us.</div><h1 class="s-title">${esc(st?.name || '拾光')}</h1>
-    ${st?.subtitle ? `<p class="s-sub">${esc(st.subtitle)}</p>` : ''}${st?.date_text ? `<p class="s-sub" style="font-size:1.2em">${esc(st.date_text)}</p>` : ''}
-    <p style="font-family:var(--serif);font-size:1.4em;line-height:2;color:var(--green2);margin-top:1.5em">有些日子，我們已經記不清楚。<br>有些人，我們很久沒有見面。<br>但那些一起走過的時光，依然留在我們身上。</p></div>
-    <div class="center"><div class="s-qr">${qr(playerUrl)}</div><p style="font-size:1.3em;margin-top:.8em">手機掃碼，輸入名字就能加入</p></div></div></div>`;
+  bg('title');
+  const [a, b] = ((st?.subtitle || '').includes('｜') ? st.subtitle : '拾光｜我們的十年').split('｜');
+  F.innerHTML = `<div class="t-main"><h1>${esc(a)}</h1><i></i><p>${esc(b)}</p></div>
+    <div class="t-qr"><div class="s-qr">${qr(playerUrl)}</div><p>手機掃碼，<br>輸入名字就能加入</p></div>`;
 }
 
 /* 照片／留言輪播：看完一輪再重洗，不連續重複 */
@@ -43,7 +44,7 @@ function slidesView() {
   const ids = new Set(items.map(i => i.t + i.id));
   deck = deck.filter(i => ids.has(i.t + i.id)); // 撤下的立即移除
   const sig = [...ids].sort().join();
-  if (!items.length) { clearTimers(); F.innerHTML = `<div class="s-pad"><div class="s-row"><div style="flex:1"><h1 class="s-title">那些年，我們的故事</h1><p class="s-sub">還沒有可投影的照片和故事。<br>打開手機，放一張舊照片、寫一段回憶吧！</p></div><div class="s-qr">${qr(playerUrl)}</div></div></div>`; lastSig = sig; return; }
+  if (!items.length) { clearTimers(); bg('title'); F.innerHTML = `<div class="t-main"><h2>那些年，我們的故事</h2><i></i><p class="s">打開手機，放一張舊照片、<br>寫一段回憶吧！</p></div><div class="t-qr"><div class="s-qr">${qr(playerUrl)}</div><p>手機掃碼，<br>輸入名字就能加入</p></div>`; lastSig = sig; return; }
   const cur = F.dataset.cur;
   if (cur && !ids.has(cur)) show(next(items)); // 目前這張被撤下
   if (slideTimer && slideSecs !== secs) { clearInterval(slideTimer); slideTimer = setInterval(() => show(next(items2())), secs); slideSecs = secs; }
@@ -60,18 +61,18 @@ function slidesView() {
     F.dataset.cur = it.t + it.id;
     if (it.t === 'p') {
       const url = esc(publicUrl(it.path)), cap = (it.caption || '').trim(), rot = (Math.random() * 4 - 2).toFixed(1);
-      const by = `— ${esc(it.nick || '匿名')}`;
-      F.innerHTML = `<div class="s-photo2 ${cap ? 'with-cap' : ''}"><div class="sp-bg" style="background-image:url('${url}')"></div>
-        <div class="sp-head"><span class="s-en">Ten Years, Still Us.</span><span class="sp-t">那些年，我們的故事</span></div>
-        <figure class="sp-pol" style="--r:${rot}deg"><i class="tape"></i><img src="${url}" alt="${esc(cap || '回憶照片')}"><figcaption>${cap ? '' : `<span>${esc(it.q || '')}</span><span class="by">${by}</span>`}</figcaption></figure>
-        ${cap ? `<div class="sp-cap ${[...cap].length > 70 ? 'long' : ''}"><div class="q">${esc(it.q || '')}</div><p>${esc(cap)}</p><div class="by">${by}</div></div>` : ''}</div>`;
+      const by = `<i></i>${esc(it.nick || '匿名')}`;
+      bg('photo');
+      F.innerHTML = `<div class="p-wrap ${cap ? '' : 'only'}"><figure class="p-pol" style="--r:${rot}deg"><img src="${url}" alt="${esc(cap || '回憶照片')}"></figure>
+        <div class="p-cap ${[...cap].length > 70 ? 'long' : ''}"><div class="q">${esc(it.q || '')}</div>${cap ? `<p>${esc(cap)}</p>` : ''}<div class="by">${by}</div></div></div>`;
     }
-    else F.innerHTML = `<div class="s-pad" style="justify-content:center"><div class="s-note"><div class="q">${esc(it.q)}</div>${esc(it.body)}<div style="font-size:.55em;color:var(--muted);text-align:right;margin-top:1em">— ${esc(it.nick || '匿名')}</div></div></div>`;
+    else { bg('text'); const n = [...(it.body || '')].length; F.innerHTML = `<div class="w-card ${n > 150 ? 'xl' : n > 70 ? 'long' : ''}"><div class="q">${esc(it.q)}</div><p>${esc(it.body)}</p><div class="by"><i></i>${esc(it.nick || '匿名')}</div></div>`; }
   }
 }
 
 /* 回憶賓果 */
 function bingoView() {
+  bg('photo');
   const g = st.payload;
   if (!g) { F.innerHTML = `<div class="s-pad"><p class="s-mid" style="margin:auto">回憶賓果即將開始</p></div>`; return; }
   const T = Object.fromEntries(g.topics.map(t => [t.id, t.title]));
@@ -103,14 +104,13 @@ function bingoView() {
 
 /* 回憶大挑戰 */
 /* 拾光回憶大挑戰（Kahoot 風格）：只在場景改變時重畫，其餘只更新數字，避免動畫重播 */
-const QCOL = [['#E21B3C', '▲'], ['#1368CE', '◆'], ['#D89E00', '●'], ['#26890C', '■']];
 let qzScene = '', qzSeen = new Set(), qzBoardTimer = null;
 function quizView() {
   const g = st.payload;
   const key = g ? [g.id, g.status, g.idx, g.paused ? 'p' : ''].join('|') : 'none';
   if (key === qzScene && F.querySelector('.qzs')) return quizPatch(g);
   qzScene = key; clearTimeout(qzBoardTimer); clearInterval(tick); tick = null;
-  if (!g) { F.innerHTML = `<div class="qzs"><div class="qzs-center"><h1 class="qzs-title">拾光回憶大挑戰</h1><p class="qzs-sub">即將開始</p></div></div>`; return; }
+  if (!g) { bg('word'); F.innerHTML = `<div class="qzs"><div class="qzs-center"><h1 class="qzs-title">拾光回憶大挑戰</h1><p class="qzs-sub">即將開始</p></div></div>`; return; }
   const q = g.question;
   if (g.status === 'lobby' || !q) return qzLobby(g);
   if (g.status === 'ended') return qzEnd(g);
@@ -120,55 +120,54 @@ function quizView() {
 function quizPatch(g) {
   const p = $('#qzsPlayers'); if (p) p.textContent = g.players;
   const a = $('#qzsAns'); if (a) a.textContent = g.answered;
-  const r = $('#qzsRoster'); if (r) r.className = 'qzs-roster' + (g.players > 24 ? ' many' : g.players > 12 ? ' some' : '');
+  const r = $('#qzsRoster'); if (r) r.className = 'qzs-roster' + (g.players > 40 ? ' many' : g.players > 30 ? ' tight' : g.players <= 16 ? ' few' : '');
   if (r && g.roster) g.roster.slice().reverse().forEach(x => { const k = x.nick + '|' + x.avatar; if (qzSeen.has(k)) return; qzSeen.add(k);
     r.insertAdjacentHTML('beforeend', `<div class="qzs-pl pop"><span class="qz-ava md">${avatarSVG(x.avatar)}</span><span>${esc(x.nick)}</span></div>`); });
 }
 function qzLobby(g) {
   qzSeen = new Set();
-  F.innerHTML = `<div class="qzs qzs-lobby"><div class="qzs-top"><div><div class="qzs-en">Ten Years, Still Us.</div><h1 class="qzs-title">拾光回憶大挑戰</h1>
-      <p class="qzs-sub">手機掃碼 → 點「拾光回憶大挑戰」→ 確認暱稱就能加入</p></div>
-      <div class="qzs-join"><div class="s-qr">${qr(playerUrl)}</div></div></div>
-    <div class="qzs-countbar"><span class="qzs-count"><b id="qzsPlayers">${g.players}</b> 位玩家</span><span class="qzs-hint">答對又越快，分數越高</span></div>
+  bg('lobby');
+  F.innerHTML = `<div class="qzs qzs-lobby"><div class="qzs-top"><div><h1 class="qzs-title">拾光回憶大挑戰</h1>
+      <p class="qzs-sub"><b id="qzsPlayers">${g.players}</b> 位玩家<span>掃碼後點「拾光回憶大挑戰」，確認暱稱就能加入</span></p></div><div class="s-qr">${qr(playerUrl)}</div></div>
     <div class="qzs-roster" id="qzsRoster"></div></div>`;
   quizPatch(g);
 }
 function qzQuestion(g, q) {
-  const label = q.usage === 'practice' ? '練習題' : `第 ${q.number} / ${g.main_q} 題`;
+  const label = q.usage === 'practice' ? '練習題' : `第 ${q.number}／${g.main_q} 題`;
   const longOpt = q.options.some(o => [...(o.text || '')].length > 10);
-  F.innerHTML = `<div class="qzs qzs-q${q.image_url ? ' has-img' : ''}"><div class="qzs-qhead"><span class="qzs-tag">${label}</span>${q.voided ? '<span class="qzs-tag warn">此題作廢</span>' : ''}<span class="qzs-ansct">已作答 <b id="qzsAns">${g.answered}</b> / ${g.players}</span></div>
-    <div class="qzs-prompt">${esc(q.prompt)}</div>
-    <div class="qzs-mid">${q.image_url ? `<img class="qzs-img" src="${esc(q.image_url)}" alt="${esc(q.alt)}">` : ''}
-      <div class="qzs-clock ${g.status === 'closed' ? 'done' : ''}"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="qzsRing"/></svg><span id="qzsSec">${g.status === 'closed' ? '0' : ''}</span></div></div>
-    ${g.status === 'closed' ? '<div class="qzs-timeup">時間到！</div>' : ''}
-    <div class="qzs-opts n${q.options.length}${longOpt ? ' long' : ''}">${q.options.map((o, i) => `<div class="qzs-opt in" style="--c:${QCOL[i][0]};animation-delay:${.08 * i}s"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div>`).join('')}</div></div>`;
+  bg(q.image_url ? 'plain' : 'quiz');
+  F.innerHTML = `<div class="qzs qzs-q${q.image_url ? ' has-img' : ''}"><div class="qzs-qtop"><div class="qzs-ask"><span class="qzs-tag">${label}${q.voided ? '，此題作廢' : ''}</span><div class="qzs-prompt${[...q.prompt].length > 22 ? ' long' : ''}">${esc(q.prompt)}</div></div>
+      <div class="qzs-side"><div class="qzs-clock"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" id="qzsRing"/></svg><span id="qzsSec">${g.status === 'closed' ? '0' : ''}</span></div>
+      <p>已作答 <span id="qzsAns">${g.answered}</span>／${g.players} 人</p></div></div>
+    ${q.image_url ? `<div class="qzs-pic"><img src="${esc(q.image_url)}" alt="${esc(q.alt)}"></div>` : ''}
+    <div class="qzs-opts n${q.options.length}${longOpt ? ' long' : ''}">${q.options.map((o, i) => `<div class="qzs-opt in" style="--c:${QCOL[i][0]};animation-delay:${.08 * i}s"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div>`).join('')}</div>
+    ${g.status === 'closed' ? '<div class="qzs-timeup">時間到！</div>' : ''}</div>`;
   if (g.status === 'open' && g.deadline) {
     const ring = $('#qzsRing'), C = 2 * Math.PI * 52; ring.style.strokeDasharray = C;
     const upd = () => { const now = st.payload?.id === g.id && st.payload.idx === g.idx && st.payload.deadline || g.deadline;   // 主持人再給 15 秒時，用最新的期限
       const r = Math.max(0, (Date.parse(now) - serverNow()) / 1000); ring.style.strokeDashoffset = C * (1 - Math.min(1, r / q.seconds));
-      const s = $('#qzsSec'); if (s) s.textContent = g.paused ? '⏸' : Math.ceil(r); ring.classList.toggle('hurry', r <= 5); };
+      const s = $('#qzsSec'); if (s) s.textContent = g.paused ? '停' : Math.ceil(r); ring.classList.toggle('hurry', r <= 5); };
     upd(); if (!g.paused) tick = setInterval(upd, 100);
   }
 }
 function qzReveal(g, q) {
   const tot = Object.values(q.dist || {}).reduce((a, b) => a + b, 0), max = Math.max(1, ...Object.values(q.dist || {}));
   const practice = q.usage === 'practice';
-  F.innerHTML = `<div class="qzs qzs-rev"><div class="qzs-qhead"><span class="qzs-tag">${practice ? '練習題' : `第 ${q.number} / ${g.main_q} 題`}</span><span class="qzs-ansct">答對 <b>${q.right_n || 0}</b> / ${tot} 人</span></div>
-    <div class="qzs-prompt sm">${esc(q.prompt)}</div>
-    <div class="qzs-bars">${q.options.map((o, i) => { const n = q.dist?.[o.id] || 0, ok = o.id === q.correct; return `<div class="qzs-barcol ${ok ? 'ok' : 'dim'}" style="--c:${QCOL[i][0]}">
-      <div class="qzs-barwrap"><div class="qzs-barfill" style="--h:${(n / max) * 100}%"></div></div><div class="qzs-barn">${n}${ok ? ' ✓' : ''}</div>
-      <div class="qzs-barlab"><span class="qz-shape">${QCOL[i][1]}</span>${esc(o.text)}</div></div>`; }).join('')}</div>
-    ${q.story ? `<div class="qzs-story">${esc(q.story)}</div>` : ''}
-    ${practice ? '' : '<div class="qzs-next">排行榜即將出現…</div>'}</div>`;
+  bg('reveal');
+  F.innerHTML = `<div class="qzs qzs-rev"><div class="qzs-qtop"><div class="qzs-prompt${[...q.prompt].length > 22 ? ' long' : ''}">${esc(q.prompt)}</div><p class="qzs-right">答對 ${q.right_n || 0}／${tot} 人</p></div>
+    <div class="qzs-bars">${q.options.map((o, i) => { const n = q.dist?.[o.id] || 0, ok = o.id === q.correct; return `<div class="qzs-barcol ${ok ? 'ok' : 'dim'}${n / max < .25 ? ' low' : ''}" style="--c:${QCOL[i][0]}">
+      <div class="qzs-barwrap"><div class="qzs-barfill" style="--h:${(n / max) * 100}%">${ok ? '<em>正解</em>' : ''}<b>${n}</b></div></div><div class="qzs-barlab"><span class="qz-shape">${QCOL[i][1]}</span><span>${esc(o.text)}</span></div></div>`; }).join('')}</div>
+    ${q.story ? `<div class="qzs-story${[...q.story].length > 46 ? ' long' : ''}"><b>小故事</b><span>${esc(q.story)}</span></div>` : ''}</div>`;
   if (!practice && g.top) qzBoardTimer = setTimeout(() => qzBoard(g, q), 6500);
 }
 function qzBoard(g, q) {
   const rows = g.top.slice(0, 5);
   const prev = [...rows].sort((a, b) => (a.prev_rank || 99) - (b.prev_rank || 99) || b.prev_total - a.prev_total);
-  F.innerHTML = `<div class="qzs qzs-board"><h1 class="qzs-title center">排行榜</h1><p class="qzs-sub center">第 ${q.number} / ${g.main_q} 題後</p>
+  bg('board');
+  F.innerHTML = `<div class="qzs qzs-board"><h1 class="qzs-title">排行榜</h1>
     <div class="qzs-rows">${rows.map((r, i) => { const mv = r.prev_rank ? r.prev_rank - r.rank : 0; return `<div class="qzs-row" data-i="${i}" style="--d:${i * .12}s">
       <b class="rk">${r.rank}</b><span class="qz-ava md">${avatarSVG(r.avatar)}</span><span class="nm">${esc(r.nick)}${mv > 0 ? `<span class="up">▲${mv}</span>` : ''}</span>
-      ${r.gain ? `<span class="gain">+${r.gain}</span>` : ''}<span class="pts" data-from="${r.prev_total}" data-to="${r.total}">${r.prev_total.toLocaleString()}</span></div>`; }).join('')}</div></div>`;
+      ${r.gain ? `<span class="gain">+${r.gain}</span>` : ''}<span class="pts" data-from="${r.prev_total}" data-to="${r.total}">${r.prev_total.toLocaleString()}</span><span class="u">分</span></div>`; }).join('')}</div></div>`;
   // 先依上一題的順序排，再滑到新名次（FLIP）
   const els = $$('.qzs-row'), h = els[0]?.offsetHeight + 14 || 0;
   els.forEach((el, i) => { const p = prev.indexOf(rows[i]); el.style.transform = `translateY(${(p - i) * h}px)`; });
@@ -178,37 +177,35 @@ function qzBoard(g, q) {
   }, 900);
 }
 function qzEnd(g) {
-  const top = g.top || [], p = [top[1], top[0], top[2]];
-  F.innerHTML = `<div class="qzs qzs-end"><h1 class="qzs-title center">最終頒獎台</h1>
-    <div class="qzs-podium">${p.map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}" style="--d:${[1.2, 2.4, .2][i]}s"><span class="qz-ava lg">${avatarSVG(r.avatar)}</span><div class="nm">${esc(r.nick)}</div><div class="pt">${r.total.toLocaleString()}</div><div class="blk">${['🥈', '🥇', '🥉'][i]}<b>${r.rank}</b></div></div>` : '<div class="pd empty"></div>').join('')}</div>
-    ${top.length > 3 ? `<div class="qzs-rest">${top.slice(3, 10).map(r => `<span><b>${r.rank}</b><span class="qz-ava xs">${avatarSVG(r.avatar)}</span>${esc(r.nick)}・${r.total.toLocaleString()}</span>`).join('')}</div>` : ''}</div>`;
+  const top = g.top || [];
+  bg('podium');
+  F.innerHTML = `<div class="qzs qzs-end"><h1 class="qzs-title">最終頒獎台</h1>
+    ${[0, 1, 2].map(i => { const r = top[i]; return `<div class="pd pd${i + 1}">${r ? `<div class="who" style="--d:${[2.4, 1.2, .2][i]}s"><div class="nm">${esc(r.nick)}</div><div class="pt">${r.total.toLocaleString()} 分</div><span class="qz-ava">${avatarSVG(r.avatar)}</span></div>` : ''}<b>${r?.rank || i + 1}</b></div>`; }).join('')}
+    <div class="qzs-rest">${top.slice(3, 10).map(r => `<div><p><b>${r.rank}</b><span class="qz-ava">${avatarSVG(r.avatar)}</span><span class="nm">${esc(r.nick)}</span></p>${r.total.toLocaleString()} 分</div>`).join('')}</div></div>`;
   setTimeout(() => confetti({ host: F, count: 220, duration: 4200 }), 2700);
 }
 function meView() {
-  F.innerHTML = `<div class="s-pad" style="justify-content:center;align-items:center;text-align:center;background:#FFFEFA">
-    <div class="s-en">A Message From My Younger Self</div><h1 class="s-title">來自十年前的我</h1>
-    <p style="font-family:var(--serif);font-size:1.8em;line-height:2.1;color:var(--green2);margin-top:1em">接下來幾分鐘留給自己。<br>想像十年前的你走進這個房間，看見今天的你，<br>會想說些什麼？</p>
-    <p style="font-size:1.2em;color:var(--muted)">這封信不用交，也不會投影。</p></div>`;
+  bg('title');
+  F.innerHTML = `<div class="t-main"><h2>來自十年前的我</h2><i></i><p class="s">接下來幾分鐘留給自己。<br>這封信不用交，也不會投影。</p></div>`;
 }
 function cloudView() {
   const c = st.payload;
   if (c?.revealed) return photoCallView();
-  F.innerHTML = `<div class="s-pad" style="justify-content:center;text-align:center"><div class="s-en">我們的十年</div>
-    <h1 class="s-title" style="font-size:2.6em">${esc(c?.question || '')}</h1>
-    <p class="s-big" style="font-size:5em;color:var(--green)">已有 ${c?.count || 0} 位夥伴</p><p class="s-mid">留下了一個詞</p></div>${foot()}`;
+  bg('word');
+  F.innerHTML = `<div class="t-main word"><p class="ask">${esc(c?.question || '')}</p><h2>已有 ${c?.count || 0} 位夥伴</h2><p class="s">留下了一個詞</p></div>`;
 }
 function photoCallView() {
   const c = st.payload;
   if (!c?.revealed) return cloudView();
   const sig = JSON.stringify([c.words, c.seed]);
   if (sig === lastSig && $('#cvs')) return; lastSig = sig;
+  bg('ten');
   F.innerHTML = `<canvas id="cvs" width="1920" height="1080" style="width:100%;height:100%;display:block"></canvas>`;
-  drawCloud10($('#cvs'), c.words, { seed: c.seed, title: st.mode === 'photo_call' ? '' : '', footer: '', fullscreen: true });
+  drawCloud10($('#cvs'), c.words, { seed: c.seed, bg: null, range: [0.05, 0.84] });
 }
 function byeView() {
-  F.innerHTML = `<div class="s-pad" style="justify-content:center;text-align:center"><div class="s-en">Ten Years, Still Us.</div>
-    <h1 class="s-title" style="font-size:4em">下次見面，不用再等十年。</h1>
-    <p class="s-sub">紀念海報可在手機「我們的十年」下載。照片與留言開放瀏覽至會後，請留意主辦公告。</p></div>${foot()}`;
+  bg('bye');
+  F.innerHTML = `<div class="t-main bye"><h2>下次見面，不用再等十年。</h2><p>拾光　我們的十年</p></div>`;
 }
 
 if (!skey) F.innerHTML = `<div class="s-pad"><p class="s-mid">請從主辦後台開啟投影頁。</p></div>`;
