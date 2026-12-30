@@ -5,6 +5,7 @@ import { drawCloud10 } from './cloud10.js?v=202612300249';
 import { avatar, avatarSVG, QCOL } from './avatars.js?v=202612300249';
 import { confetti, countUp } from './fx.js?v=202612300249';
 import { playGacha } from './gacha.js?v=202612300249';
+import { playHello } from './hello.js?v=202612300249';
 
 const view = $('#view');
 // 頁面底部的校園插畫：full 全景、low 較矮、mist 淡、none 不放
@@ -922,4 +923,6 @@ function renderMy() {
   return onPulse(t => { if (['wall', 'album', 'cloud'].includes(t)) ask(); });
 }
 
+// 第一次進來先看到「好久不見」；直接點到某一區的連結、或還沒抽扭蛋的人不擋
+if (/^#?\/?$/.test(location.hash) && (!me || me.char)) playHello();
 boot();

@@ -1,0 +1,41 @@
+/* 開場「好久不見」（js/hello.js） */
+.hello-on,.hello-on body{overflow:hidden}
+.hello{position:fixed;inset:0;z-index:80;overflow:hidden;background:#FCEFD9;color:#2F4A3A;font-family:var(--serif);transition:opacity .7s ease}
+.hello.gone{opacity:0;pointer-events:none}
+.hello *{box-sizing:border-box}.hello i{position:absolute;display:block}.hello canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hl-cam{position:absolute;inset:0;transform-origin:44% calc(100% - var(--h)*.33);--w:max(100vw,min(56svh,620px));--h:calc(var(--w)*.882);opacity:0;transform:scale(1.13);transition:opacity 2s ease,transform 5s cubic-bezier(.16,.7,.2,1)}
+.hello.in .hl-cam{opacity:1;transform:none}
+.hl-art{position:absolute;left:50%;bottom:0;width:var(--w);height:var(--h);transform:translateX(-50%)}
+.hl-bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hl-tree{position:absolute;left:0;top:8.72%;width:52.99%;height:59.1%;transform-origin:32% 97%;animation:hlSway 9s ease-in-out infinite alternate}
+@keyframes hlSway{from{transform:rotate(-.35deg) scale(1.012)}to{transform:rotate(.45deg) scale(1.02)}}
+.hl-sun{left:64%;bottom:calc(var(--h)*.5);width:150vmax;height:150vmax;margin:0 0 -75vmax -75vmax;background:radial-gradient(circle,rgba(255,226,160,.95) 0,rgba(255,228,170,.5) 16%,rgba(253,236,205,0) 44%);opacity:0;transform:translateY(16vh) scale(.7);transition:opacity 3s .5s ease,transform 4.5s .3s cubic-bezier(.2,.7,.2,1)}
+.hello.in .hl-sun{opacity:1;transform:none}
+.hl-ray{left:-20%;top:-90%;width:140%;height:175%;background:repeating-conic-gradient(from 150deg at 66% 26%,rgba(255,240,200,0) 0 5deg,rgba(255,238,190,.42) 8deg 10deg,rgba(255,240,200,0) 14deg 17deg);-webkit-mask:radial-gradient(circle at 66% 26%,#000 8%,transparent 62%);mask:radial-gradient(circle at 66% 26%,#000 8%,transparent 62%);opacity:0;transition:opacity 3.5s 1.4s}
+.hello.in .hl-ray{opacity:.75}
+.hl-mist{left:-60%;width:220%;height:62%;background:radial-gradient(closest-side at 28% 55%,rgba(253,243,226,.98),rgba(253,243,226,0)),radial-gradient(closest-side at 62% 42%,rgba(253,243,226,.96),rgba(253,243,226,0)),radial-gradient(closest-side at 82% 66%,rgba(253,243,226,.9),rgba(253,243,226,0))}
+.hl-mist.a{bottom:22%;transition:transform 7s cubic-bezier(.2,.5,.2,1),opacity 5s .4s}.hl-mist.b{bottom:-14%;height:80%;transition:transform 6s cubic-bezier(.2,.5,.2,1),opacity 3.6s .3s}
+.hello.in .hl-mist.a{transform:translateX(16%);opacity:.35}.hello.in .hl-mist.b{transform:translateX(-22%) translateY(12%);opacity:0}
+/* 直排四個字，像請帖 */
+.hl-txt{position:absolute;left:0;right:0;top:max(26px,env(safe-area-inset-top));height:calc(100% - var(--th,46vh));display:flex;flex-direction:row-reverse;justify-content:center;align-items:center;gap:clamp(12px,4vw,22px)}
+.hello .hl-txt{height:calc(100% - max(41svh,min(62vw,340px)));min-height:250px}
+.hello h1{margin:0;font-size:clamp(46px,min(11.2svh,23vw),104px);font-weight:500;line-height:1;display:flex;flex-direction:column;gap:.1em;letter-spacing:0}
+.hello h1 span{display:block;width:1em;height:1em;line-height:1;text-align:center;opacity:0;filter:blur(7px);color:#2F4A3A;background:linear-gradient(115deg,#2F4A3A 42%,#C79A52 49%,#F0D49A 51%,#2F4A3A 58%) 100% 0/320% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hello.in h1 span{animation:hlInk 1.3s calc(2.15s + var(--i)*.36s) ease-out forwards,hlFoil 2.4s calc(4.1s + var(--i)*.16s) ease-in-out forwards}
+.hello h1 span:nth-child(1){--i:0}.hello h1 span:nth-child(2){--i:1}.hello h1 span:nth-child(3){--i:2}.hello h1 span:nth-child(4){--i:3}
+@keyframes hlInk{to{opacity:1;filter:blur(0)}}@keyframes hlFoil{to{background-position:0 0}}
+.hello p{writing-mode:vertical-rl;margin:0;align-self:center;font-size:clamp(15px,2.1svh,19px);letter-spacing:.34em;color:#66756A;opacity:0;padding-right:clamp(10px,3vw,16px);border-right:1px solid rgba(169,140,95,.6)}
+.hello.in p{animation:hlUp 1.4s 3.7s ease-out forwards}@keyframes hlUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.pl .hl-go{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;border-radius:0;padding:0 0 calc(34px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:center;cursor:pointer;outline:0;-webkit-tap-highlight-color:transparent}
+.hl-go span{background:rgba(251,246,236,.94);color:#7A5C34;border:1px solid #A98C5F;border-radius:999px;padding:13px 28px;font-size:1.12rem;letter-spacing:.12em;opacity:0}
+.hello.in .hl-go span{animation:hlUp 1.1s 4.4s ease-out forwards,hlPulse 2.8s 5.6s ease-in-out infinite}.pl .hl-go:focus-visible span{outline:3px solid #6F8F78;outline-offset:3px}
+@keyframes hlPulse{0%,100%{box-shadow:0 0 0 0 rgba(169,140,95,.45)}60%{box-shadow:0 0 0 14px rgba(169,140,95,0)}}
+.hl-veil{inset:0;background:radial-gradient(circle at 44% 70%,#FFF6E2,#FCEFD9 60%);opacity:0;pointer-events:none}
+/* 走進去：鏡頭沿磚道往前，光把畫面填滿 */
+.hello.out .hl-cam{opacity:1;transform:scale(2.7);transition:transform 1.5s cubic-bezier(.55,0,.8,.4),opacity .2s}
+.hello.out .hl-tree{animation:none;transform:translateX(-46%) scale(1.45);transition:transform 1.5s cubic-bezier(.55,0,.8,.4)}
+.hello.out .hl-txt,.hello.out .hl-go span{opacity:0!important;animation:none!important;transition:opacity .35s}.hello.out .hl-txt{opacity:0}
+.hello.out .hl-veil{opacity:1;transition:opacity .75s .5s ease-in}
+@media (min-width:700px){.hl-cam{--w:max(100vw,113svh)}.hl-art{bottom:auto;top:calc(100% - var(--h)*.72)}.hl-tree{left:0}.hello .hl-txt{height:62%}}
+@media (prefers-reduced-motion:reduce){.hello *,.hello.in *{animation-duration:.6s!important;animation-delay:.1s!important;animation-iteration-count:1!important;transition-duration:.4s!important;transition-delay:0s!important}.hello.out .hl-cam,.hello.out .hl-tree{transform:none}}
+@media (min-width:900px) and (orientation:landscape){.hello .hl-txt{left:58vw}}
