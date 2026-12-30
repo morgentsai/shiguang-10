@@ -14,7 +14,7 @@ html,body.scr{height:100%;overflow:hidden;background:#FCEFD9;font-family:var(--s
 .t-main h2{font-size:3.5em;font-weight:700;letter-spacing:.1em;line-height:1.35;margin:0;padding-top:.35em}
 .t-main i{display:block;width:5.4em;height:1px;background:#B79E74;margin:.8em auto}.t-main p{font-size:2.1em;letter-spacing:.24em;text-indent:.24em;color:var(--green2)}.t-main p.s{font-size:1.75em;letter-spacing:.08em;text-indent:0;line-height:1.65;color:var(--ink)}
 .t-main.word{top:2.6em}.t-main.word .ask{font-size:1.95em;letter-spacing:.03em;text-indent:0;color:var(--ink);padding:0 1em;line-height:1.5}.t-main.word h2{font-size:4em;padding-top:.75em}.t-main.word p.s{color:var(--green2)}
-.t-main.bye{top:2.6em}.t-main.bye p{font-size:1.6em;margin-top:.5em;letter-spacing:.14em}
+.t-main.bye{top:2.6em}.t-main.bye p{font-size:1.9em;margin-top:.55em;letter-spacing:.2em;text-indent:.2em}
 .t-qr{position:absolute;right:3.6em;top:2.4em;width:10.6em;text-align:center}.t-qr p{font-size:1.4em;line-height:1.55;margin:.6em -2em 0;color:var(--ink)}
 /* 故事輪播 */
 .p-wrap{position:absolute;inset:0;display:flex;align-items:center;gap:3em;padding:2.4em 3.4em 3em}
