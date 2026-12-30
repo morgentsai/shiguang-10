@@ -54,7 +54,7 @@ function route() {
   const name = (location.hash.replace(/^#\/?/, '').split(/[\/?]/)[0]) || '';
   drawMyLink();
   document.body.dataset.page = !me && name !== 'metime' ? 'join' : name || 'home';
-  scene({ wall: 'none', album: 'none', my: 'low', quiz: 'low', cloud: 'mist' }[name] || 'full');
+  scene({ join: 'join', wall: 'none', album: 'none', my: 'low', quiz: 'low', cloud: 'mist' }[document.body.dataset.page] || 'full');
   window.scrollTo(0, 0);
   if (!me && name !== 'metime') return renderJoin();
   const r = { '': renderHome, wall: renderWall, album: renderWall, quiz: renderQuiz, metime: renderMe, cloud: renderCloud, my: renderMy }[name] || renderHome;
@@ -734,8 +734,7 @@ function renderQuiz() {
       <p class="qz-ok">你已進入遊戲！</p>
       <div class="qz-count"><b id="qzPlayers">${st.players}</b><span>位玩家已加入</span></div></div>
       <div class="qz-roster" id="qzRoster">${rosterHTML(st.roster || [])}</div>
-      <p class="muted small center">看大螢幕，主持人開始後題目會出現在這裡。</p>
-      <p class="center"><button class="ghost small" id="qzEdit">換暱稱或角色</button></p>`;
+      <p class="qz-hint">看大螢幕，題目會出現在這裡。<button class="link" id="qzEdit">換暱稱或角色</button></p>`;
     $('#qzEdit').onclick = () => { editing = true; pickAv = st.my_avatar; pickNick = st.my_nick; scene = ''; draw(); };
   }
   function drawOpen(b, q) {
@@ -846,7 +845,7 @@ function renderCloud() {
     const sugg = ['青春', '歸屬', '勇氣', '家', '成長', '陪伴'];
     box.innerHTML = `<div class="card stack">
       <h2 class="cq">${esc(st.question)}</h2>
-      ${st.locked ? `<p>${st.mine ? `你留下的詞：<b>${esc(st.mine)}</b>` : '這一輪已截止。'}</p>` : ro ? '' : `
+      ${st.locked ? `<p>${st.mine ? `你留下的詞：<b>${esc(st.mine)}</b>` : '<span class="closed">這一輪已截止。</span>'}</p>` : ro ? '' : `
       <form id="cf" class="row"><input id="cw" class="grow" aria-describedby="cwn" placeholder="一個詞（1–8 字）" value="${esc(st.mine || '')}" aria-label="你的詞"><button>${st.mine ? '修改' : '送出'}</button></form>
       <p class="small muted" id="cwn" role="status"></p>
       <div class="topics">${sugg.map(s => `<button type="button" data-s="${s}" class="small">${s}</button>`).join('')}</div>
@@ -854,9 +853,8 @@ function renderCloud() {
       ${st.mine ? `<p class="small">目前的詞：<b>${esc(st.mine)}</b>　<button type="button" class="small ghost" id="cdel">撤回</button></p>` : ''}`}
       <p class="center muted">已有 <span id="ccount">${st.count}</span> 位夥伴留下一個詞</p>
     </div>
-    ${st.revealed ? `<div class="cloudbox"><canvas id="cv" width="1080" height="1000" role="img" aria-label="數字 10 文字雲"></canvas></div>
-      <div class="row" style="justify-content:center;margin-top:10px"><button id="cdl">下載紀念海報</button></div>
-      <details class="small"><summary>文字清單</summary><p>${st.words.map(w => `${esc(w.w)} ×${w.n}`).join('、')}</p></details>` : `<p class="small muted center">文字雲會在活動最後一起揭曉。</p>`}`;
+    ${st.revealed ? `<div class="cloudbox"><canvas id="cv" width="1080" height="864" role="img" aria-label="數字 10 文字雲：${st.words.map(w => `${esc(w.w)} ${w.n} 人`).join('、')}"></canvas></div>
+      <button id="cdl" class="big">下載紀念海報</button>` : `<p class="small muted center">文字雲會在活動最後一起揭曉。</p>`}`;
     // 超過 8 個字不截斷，直接提醒並擋下（算法和伺服器一致）
     const MAX = 8, clen = () => [...$('#cw').value.normalize('NFKC').trim().replace(/\s+/g, ' ')].length;
     const count = () => {
@@ -876,7 +874,7 @@ function renderCloud() {
     $$('[data-s]', box).forEach(b => b.onclick = () => { $('#cw').value = b.dataset.s; count(); $('#cw').focus(); });
     $('#cdel') && ($('#cdel').onclick = async () => { try { await rpc('cloud_withdraw', P()); load(); } catch (e) { toast(errMsg(e), 'err'); } });
     if (st.revealed) {
-      scene('low'); drawCloud10($('#cv'), st.words, { seed: st.seed, bg: null, range: [0.02, 0.98] });
+      scene('low'); drawCloud10($('#cv'), st.words, { seed: st.seed, bg: null, range: [0.01, 0.99] });
       $('#cdl').onclick = async e => {
         const btn = e.currentTarget; btn.disabled = true; btn.textContent = '製作中…';
         try {
@@ -904,14 +902,14 @@ function renderMy() {
     if (!$('#mbody')) return;
     const b = d.bingo, q = d.quiz;
     $('#mbody').innerHTML = `<div class="mychar"><span class="qz-ava lg">${me.char ? avatarSVG(me.char) : ''}</span><div class="grow"><b>${esc(d.nickname)}</b><div class="small muted">${me.char ? esc(avatar(me.char).name) : '還沒抽扭蛋'}</div></div><button class="small ghost" id="myRoll">${me.char ? '換一顆' : '抽扭蛋'}</button></div>
-      <div class="card stack" style="margin-top:12px"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div style="border-bottom:1px dashed var(--line);padding-bottom:8px">
+      <div class="card stack" style="margin-top:12px"><h2>我的故事</h2>${d.wall.length ? d.wall.map(p => `<div class="mine">
         <div class="row small"><span class="pill ${p.status}">${ST[p.status] || p.status}</span><span class="muted">${esc(qt(p.question_id))}${p.title ? `・「${esc(p.title)}」` : ''}・${fmtTime(p.at)}</span></div>
-        ${p.thumb ? `<img src="${esc(publicUrl(p.thumb))}" alt="" class="qthumb">` : ''}<div style="white-space:pre-wrap">${esc(p.body)}</div>
-        <div class="row small muted">${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}
+        ${p.thumb ? `<img src="${esc(publicUrl(p.thumb))}" alt="" class="qthumb">` : ''}<div class="body">${esc(p.body)}</div>
+        <div class="row small muted"><span class="grow">${p.allow_screen ? '可投影' : '不投影'}・${p.allow_book ? '收錄紀念冊' : '不收錄'}</span>
         <a href="#/wall?edit=${p.id}">修改</a><button class="small ghost" data-wd="${p.id}">撤回</button></div></div>`).join('') : '<p class="muted small">還沒有投稿。</p>'}</div>
-      <div class="card" style="margin-top:12px"><h2>我的詞</h2><p>${d.word ? esc(d.word) : '<span class="muted">還沒留下</span>'}</p></div>
+      <div class="card" style="margin-top:12px"><h2>我的詞</h2><p>${d.word ? `<b class="word">${esc(d.word)}</b>` : '<span class="muted">還沒留下</span>'}</p></div>
       <div class="card" style="margin-top:12px"><h2>遊戲紀錄</h2>
-        <p>拾光回憶大挑戰：${q ? `${q.total.toLocaleString()} 分${q.rank ? `，第 ${q.rank} 名` : ''}` : '尚未開場'}</p></div>
+        <p>拾光回憶大挑戰：${q ? `${q.total.toLocaleString()} 分${q.rank ? `，<span class="nb">第 ${q.rank} 名</span>` : ''}` : '尚未開場'}</p></div>
       <p class="small muted" style="margin-top:16px">其他人無法從這裡查出匿名作者。Me Time 的信只在你的手機，不在這裡。</p>
       <button class="ghost small" id="logout">在這台裝置登出</button>`;
     $$('[data-wd]').forEach(x => x.onclick = async () => { if (!confirm('撤回這則故事？投影與牆上都會立即移除。')) return; try { await rpc('wall_withdraw', P({ p_post: x.dataset.wd })); load(); } catch (e) { toast(errMsg(e), 'err'); } });
