@@ -56,7 +56,7 @@
 .altlink{margin:16px 0 6px}
 /* 故事牆 */
 .whead{display:flex;flex-direction:column}.whead h1{margin-bottom:.2em}
-.treeband{height:0;padding-top:41%;margin:0 -22px;background:url(../img/ui/tree.webp) left center/56% auto no-repeat}
+.treeband{height:0;padding-top:42.7%;margin:0 -22px;background:url(../img/ui/tree.webp) left center/59% auto no-repeat}
 .whead.w{flex-direction:column-reverse}.whead.w .treeband{padding-top:24%;background-size:33% auto}.whead.w h1{margin:.1em 0 .5em}
 .pl .tabs.big-tabs{gap:10px;margin:4px 0 12px;padding:0}
 .pl .tabs.big-tabs button,.pl .tabs.big-tabs button[data-t=write]:not(.on){font-weight:500;background:var(--card);color:var(--gold);border:1.5px solid var(--goldline)}
