@@ -217,3 +217,6 @@ body:has(>.gc),.gc{--paper:#FCEFD9}
 .pl .qz-lobby+.qz-roster{height:228px}.nb{white-space:nowrap}
 @media (max-width:380px){[data-page=my] #mbody{padding:0 4px}}
 @media (min-width:640px){[data-scene=join] #scene{aspect-ratio:1920/520;background-image:url(../img/ui/wide.webp)}}
+/* 手機瀏覽器的網址列會浮在頁面下方，插畫底部淡進紙色，才不會像被切斷 */
+@media (max-width:639px){[data-scene=join] #scene{aspect-ratio:1170/942;background-image:url(../img/ui/full.webp)}
+#scene{-webkit-mask-image:linear-gradient(#000 calc(100% - 84px),rgba(0,0,0,.72) calc(100% - 54px),rgba(0,0,0,.22) calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 84px),rgba(0,0,0,.72) calc(100% - 54px),rgba(0,0,0,.22) calc(100% - 22px),transparent)}}
