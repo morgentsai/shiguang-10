@@ -220,3 +220,5 @@ body:has(>.gc),.gc{--paper:#FCEFD9}
 /* 手機瀏覽器的網址列會浮在頁面下方，插畫底部淡進紙色，才不會像被切斷 */
 @media (max-width:639px){[data-scene=join] #scene{aspect-ratio:1170/942;background-image:url(../img/ui/full.webp)}
 #scene{-webkit-mask-image:linear-gradient(#000 calc(100% - 84px),rgba(0,0,0,.72) calc(100% - 54px),rgba(0,0,0,.22) calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 84px),rgba(0,0,0,.72) calc(100% - 54px),rgba(0,0,0,.22) calc(100% - 22px),transparent)}}
+@media (max-width:639px){.gc-leaves,[data-scene=low] #scene{-webkit-mask-image:linear-gradient(#000 calc(100% - 46px),rgba(0,0,0,.7) calc(100% - 28px),rgba(0,0,0,.2) calc(100% - 10px),transparent);mask-image:linear-gradient(#000 calc(100% - 46px),rgba(0,0,0,.7) calc(100% - 28px),rgba(0,0,0,.2) calc(100% - 10px),transparent)}}
+.gc-act p{text-wrap:balance}

@@ -40,3 +40,4 @@
 @media (prefers-reduced-motion:reduce){.hello h1 span,.hello p,.hl-go span{animation:none!important;opacity:0;filter:none;background-position:0 0;transition:opacity .8s}.hello.in h1 span,.hello.in p,.hello.in .hl-go span{opacity:1}.hl-cam,.hello.out .hl-cam,.hello.out .hl-tree{transform:none!important}.hl-tree{animation:none!important}}
 @media (min-width:900px) and (orientation:landscape){.hello .hl-txt{left:58vw}}
 @media (max-width:639px){.hl-art{-webkit-mask-image:linear-gradient(#000 calc(100% - 84px),rgba(0,0,0,.72) calc(100% - 54px),rgba(0,0,0,.22) calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 84px),rgba(0,0,0,.72) calc(100% - 54px),rgba(0,0,0,.22) calc(100% - 22px),transparent)}}
+@media (max-width:639px){.hello::after{content:"";position:absolute;left:0;right:0;bottom:0;height:32px;background:linear-gradient(rgba(252,239,217,0),#FCEFD9 88%);pointer-events:none}}

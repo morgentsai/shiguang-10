@@ -1,11 +1,11 @@
-import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612301304';
-import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612301304';
-import { renderMeTime } from './metime.js?v=202612301304';
-import { drawCloud10 } from './cloud10.js?v=202612301304';
-import { avatar, avatarSVG, QCOL } from './avatars.js?v=202612301304';
-import { confetti, countUp } from './fx.js?v=202612301304';
-import { playGacha } from './gacha.js?v=202612301304';
-import { playHello } from './hello.js?v=202612301304';
+import { rpc, sb, EVENT, BUCKET, publicUrl, startRealtime, onPulse, gate, getSession, setSession, clearSession, syncClock, serverNow } from './api.js?v=202612301308';
+import { $, $$, esc, h, toast, errMsg, fmtTime, uid, shuffle, bingoScore } from './util.js?v=202612301308';
+import { renderMeTime } from './metime.js?v=202612301308';
+import { drawCloud10 } from './cloud10.js?v=202612301308';
+import { avatar, avatarSVG, QCOL } from './avatars.js?v=202612301308';
+import { confetti, countUp } from './fx.js?v=202612301308';
+import { playGacha } from './gacha.js?v=202612301308';
+import { playHello } from './hello.js?v=202612301308';
 
 const view = $('#view');
 // 頁面底部的校園插畫：full 全景、low 較矮、mist 淡、none 不放

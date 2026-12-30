@@ -1,5 +1,5 @@
 // 開場「好久不見」：晨霧散開，散落的光點聚成字；點一下，光點散開，鏡頭沿著磚道走進網站。每支手機只在第一次進來時播放。
-import { esc } from './util.js?v=202612301304';
+import { esc } from './util.js?v=202612301308';
 const KEY = 'shiguang-hello', WORDS = '好久不見';
 const seen = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
 const wait = ms => new Promise(r => setTimeout(r, ms));

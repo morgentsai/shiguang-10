@@ -1,5 +1,5 @@
 // 原創「逢甲畢業季」卡通頭像：12 位戴學士帽、繫紅色流蘇的小動物（非任何官方吉祥物）
-import { charById, charSVG } from './chars.js?v=202612301304';
+import { charById, charSVG } from './chars.js?v=202612301308';
 const CAP = `<g class="cap"><path d="M50 13 L83 25 L50 37 L17 25 Z" fill="#1F2A27"/><path d="M33 30 v9 c0 4 34 4 34 0 v-9 L50 37 Z" fill="#2B3A36"/>
   <path d="M50 25 L74 29 L74 41" stroke="#C8102E" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="74" cy="43" r="3.4" fill="#C8102E"/><circle cx="50" cy="25" r="2" fill="#C8102E"/></g>`;
 const EYES = (y = 60, gap = 11, r = 3.4) => `<circle cx="${50 - gap}" cy="${y}" r="${r}" fill="#1F2A27"/><circle cx="${50 + gap}" cy="${y}" r="${r}" fill="#1F2A27"/>
