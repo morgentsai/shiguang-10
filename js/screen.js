@@ -205,7 +205,7 @@ function photoCallView() {
 }
 function byeView() {
   bg('bye');
-  F.innerHTML = `<div class="t-main bye"><h2>以光陰為課，幸與你同窗。</h2><p>識得彼此，是最好的通識。</p></div>`;
+  F.innerHTML = `<div class="t-main bye"><h2>識得彼此，是最好的通識。</h2><p>以光陰為課，今日重逢甲等，下堂課見。</p></div>`;
 }
 
 if (!skey) F.innerHTML = `<div class="s-pad"><p class="s-mid">請從主辦後台開啟投影頁。</p></div>`;
